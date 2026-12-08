@@ -91,3 +91,5 @@ Reply with "approved", or with changes per item, and choose:
 1. Spring Boot 4.1.3 or 4.2.0.
 2. Item 4: Jib now, or decide the image build at item 56.
 3. Item 14: (a), (b) or (c).
+
+**Approved on 2026-12-08:** Spring Boot 4.2.0 (with springdoc 3.2.1); item 4 adds Actuator only, the image build is decided at item 56; item 14 option (b); everything else as written.

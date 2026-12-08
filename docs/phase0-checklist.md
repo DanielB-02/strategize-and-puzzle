@@ -4,7 +4,7 @@ Remaining phase 0 work, compared with `docs/project-plan.md` (Phases table, phas
 
 **Who:** *Claude* = Claude Code in this repository. *You* = everything on GitHub, in Google Cloud and with your signing key. *You (Claude drafts)* = a protected path: Claude gives you the content, and you commit it, signed.
 
-**Protected paths, in two steps.** Today the sandbox protects `.githooks/`, `scripts/`, `.github/`, the architecture tests, `GoldenExamplesTest`, the linter configs and `.gitleaks.toml`. Item 37 adds `.claude/`, `CLAUDE.md` and `docs/` (except a feature's `plan.md` and `deviations.md`). So Claude writes those files before item 37, and only drafts them after it.
+**Protected paths, in two steps.** Today the sandbox protects `.githooks/`, `scripts/`, `.github/`, the architecture tests, `GoldenExamplesTest`, the linter configs and `.gitleaks.toml`. Item 37 adds `.claude/`, `CLAUDE.md` and `docs/` (except a feature's `plan.md` and `deviations.md`, and this checklist until item 66 deletes it, so Claude can tick items off). So Claude writes those files before item 37, and only drafts them after it.
 
 **Propose first** = a dependency or tool the brief doesn't name. Per `CLAUDE.md` phase 0, Claude proposes it before adding it.
 
@@ -86,7 +86,7 @@ Remaining phase 0 work, compared with `docs/project-plan.md` (Phases table, phas
 | 34 | `scripts/review-plan.sh`: refuses on a failing ID check; runs plan-reviewer headless (`-p`, `--agent`, `--tools Read,Grep,Glob`, `--no-session-persistence`) with only the path; writes `review.md` with the reviewed commit; commits it, signed | You (Claude drafts) | Working with Claude Code (Order per feature, step 2) |
 | 35 | `scripts/approve-plan.sh`: refuses on a failing ID check, a missing review, or an open F-n or Q-n; shows the diff since the review; writes `approved.sha256`; commits it, signed | You (Claude drafts) | Working with Claude Code (Order per feature, step 3) |
 | 36 | `scripts/learning-log.sh` | You (Claude drafts) | Learning flow |
-| 37 | Lock: add `.claude/`, `CLAUDE.md` and `docs/` (except `plan.md` and `deviations.md`) to the sandbox `denyWrite` and the `Edit` deny rules, matching `docs/protected-paths.txt` | Claude writes it; You commit it, signed | Guardrails (21) |
+| 37 | Lock: add `.claude/`, `CLAUDE.md` and `docs/` (except `plan.md`, `deviations.md` and, until item 66, this checklist) to the sandbox `denyWrite` and the `Edit` deny rules, matching `docs/protected-paths.txt` | Claude writes it; You commit it, signed | Guardrails (21) |
 | 38 | Dry run: plan a throwaway feature through `session.sh plan` → `review-plan.sh` → `approve-plan.sh` → `session.sh build`. Check that each refusal fires (unanswered F-n, changed `plan.md`, file outside scope). Then delete the branch | You, with Claude as sessions A and D | Working with Claude Code (Deterministic hand-offs) |
 
 ### 6. Golden repository and blind examples
@@ -140,4 +140,4 @@ Remaining phase 0 work, compared with `docs/project-plan.md` (Phases table, phas
 | 63 | A deliberately wrong import (backend and frontend) makes the gate fail, on a throwaway branch that is never merged | Claude | Phases (phase 0) |
 | 64 | The server runs the first Flyway migration on Neon | You (check in Cloud Run logs or Neon) | Phases (phase 0) |
 | 65 | The walking skeleton is live on a public link, and the weekly ZAP scan has run against it | You | Phases (phase 0) |
-| 66 | Delete this checklist (it's under protected `docs/`) | You | — |
+| 66 | Delete this checklist and remove its exception from the protected-path list | You (Claude drafts) | — |

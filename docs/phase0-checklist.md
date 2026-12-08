@@ -16,7 +16,7 @@ Work in rounds, not one item per request. Each round ends where the next step ne
 |---|---|---|
 | A. Proposal | One proposal for every "propose first" dependency (items 2, 3, 4, 11, 13, 14): versions, why, alternatives | One approval |
 | B. Claude builds | 1–8, 11 (dependency), 13–21, 27–32 | None until the round is done |
-| C. Drafts | 9, 10, 11 (config), 12, 22–25, 33–36, written to `.drafts/` | One sitting: you read, copy into place and commit, signed |
+| C. Drafts | 9, 10, 11 (config), 12, 22–25, 33–36, 67–70, written to `.drafts/`; 71 written directly | One sitting: you read, copy into place and commit, signed |
 | D. Lock and dry run | 37, 38 | Your signed commit, then the dry run together |
 | E. Golden repository, CI, deploy | 39–66 | Several; mostly your items, with drafts for the workflows |
 
@@ -100,8 +100,13 @@ You can do items 44, 48 and 51–55 any time, in parallel with rounds A to C: th
 | 34 | `scripts/review-plan.sh`: refuses on a failing ID check; runs plan-reviewer headless (`-p`, `--agent`, `--tools Read,Grep,Glob`, `--no-session-persistence`) with only the path; writes `review.md` with the reviewed commit; commits it, signed | You (Claude drafts) | Working with Claude Code (Order per feature, step 2) |
 | 35 | `scripts/approve-plan.sh`: refuses on a failing ID check, a missing review, or an open F-n or Q-n; shows the diff since the review; writes `approved.sha256`; commits it, signed | You (Claude drafts) | Working with Claude Code (Order per feature, step 3) |
 | 36 | `scripts/learning-log.sh` | You (Claude drafts) | Learning flow |
+| 67 | `.claude/agents/verifier.md` (session E, added 2026-12-08): the methods and report format from the plan, findings V-n with severity and steps to reproduce, no fixes | You (Claude drafts) | Working with Claude Code (Session E: the verifier) |
+| 68 | `.claude/settings.verify.json`: headless, Read, Grep, Glob and a sandboxed Bash that writes only to `.verify/` and reaches only the local app; no Edit, Write, `Agent` or `SendMessage` | You (Claude drafts) | Working with Claude Code (Session launcher) |
+| 69 | `scripts/verify-feature.sh`: refuses an unapproved plan or a red quick check; starts the app with `dev.sh`; runs the verifier headless (`-p`, `--agent verifier`, `--no-session-persistence`) with only the plan's path; writes `verification.md` with the verified commit; commits it, signed. Also `.verify/` in `.gitignore` | You (Claude drafts) | Working with Claude Code (Order per feature, step 5b) |
+| 70 | `check-ids.sh --complete` (extends item 23): refuses a feature without `verification.md`, and a blocker or major V-n without an answer in `deviations.md` | You (Claude drafts) | Working with Claude Code (Deterministic hand-offs) |
+| 71 | `CLAUDE.md` rule for D: answer every blocker and major V-n in `deviations.md` (fixed in a commit with a test, or disputed and stop). Before item 37 locks `CLAUDE.md` | Claude | Working with Claude Code (First version of CLAUDE.md) |
 | 37 | Lock: add `.claude/`, `CLAUDE.md` and `docs/` (except `plan.md`, `deviations.md` and, until item 66, this checklist) to the sandbox `denyWrite` and the `Edit` deny rules, matching `docs/protected-paths.txt` | Claude writes it; You commit it, signed | Guardrails (21) |
-| 38 | Dry run: plan a throwaway feature through `session.sh plan` → `review-plan.sh` → `approve-plan.sh` → `session.sh build`. Check that each refusal fires (unanswered F-n, changed `plan.md`, file outside scope). Then delete the branch | You, with Claude as sessions A and D | Working with Claude Code (Deterministic hand-offs) |
+| 38 | Dry run: plan a throwaway feature through `session.sh plan` → `review-plan.sh` → `approve-plan.sh` → `session.sh build`. Then run `verify-feature.sh` (session E) on it, and check that the verifier reaches the app on `localhost` from the sandbox without other network access (otherwise use the fallback in the plan). Check that each refusal fires (unanswered F-n, changed `plan.md`, file outside scope, unanswered blocker V-n). Then delete the branch | You, with Claude as sessions A and D | Working with Claude Code (Deterministic hand-offs) |
 
 ### 6. Golden repository and blind examples
 

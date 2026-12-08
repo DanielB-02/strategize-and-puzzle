@@ -111,6 +111,7 @@ One repository: the backend as a Maven project with two modules, the frontend ne
 │           ├── plan.md       # session A; frozen once approved
 │           ├── review.md     # written by review-plan.sh (protected)
 │           ├── approved.sha256   # written by approve-plan.sh (protected)
+│           ├── verification.md   # written by verify-feature.sh (protected)
 │           └── deviations.md # session D: deviations and requests, with reasons
 ├── scripts/
 │   ├── gate.sh               # the one gate: --quick at every commit, full in CI
@@ -123,6 +124,7 @@ One repository: the backend as a Maven project with two modules, the frontend ne
 │   ├── check-skips.sh        # no @Disabled or .skip without a reason and an issue number
 │   ├── dev.sh                # sets core.hooksPath; starts Postgres (Docker), server and frontend
 │   ├── run-examples.sh       # runs the blind examples: ID, criterion and D's outcome only
+│   ├── verify-feature.sh     # step 5b: starts the app, runs the verifier headless, writes verification.md (you)
 │   └── learning-log.sh       # Stop hook: appends D's turns to .learning/
 ├── .githooks/pre-commit      # runs gate.sh --quick before every commit
 ├── .github/
@@ -133,13 +135,16 @@ One repository: the backend as a Maven project with two modules, the frontend ne
 │   └── dependabot.yml
 ├── .gitleaks.toml
 ├── .learning/                # learning log, in .gitignore
+├── .verify/                  # session E's probes, in .gitignore
 ├── .claude/                  # protected as a whole
 │   ├── settings.json         # base for every session: sandbox, deny list, hooks, no auto memory
 │   ├── settings.plan.json    # session A: writes only docs/plans/*/plan.md
 │   ├── settings.review.json  # session B: read-only
 │   ├── settings.tutor.json   # tutor: read-only
+│   ├── settings.verify.json  # session E: read-only, probes in .verify/
 │   ├── agents/
-│   │   └── plan-reviewer.md  # step 2: reviews a plan (Sonnet, read-only)
+│   │   ├── plan-reviewer.md  # step 2: reviews a plan (Sonnet, read-only)
+│   │   └── verifier.md       # step 5b: verifies the built feature (read-only, probes)
 │   ├── skills/
 │   │   └── plan-feature/     # step 1: /plan-feature writes a plan (SKILL.md)
 │   └── output-styles/
@@ -245,7 +250,7 @@ Only rules that cut across every feature and that no feature plan repeats are in
 
 ## Working with Claude Code
 
-Each feature gets a folder `docs/plans/<feature>/` and goes through four Claude Code contexts: session A, the plan reviewer (B), session C in the golden repository, and session D. B, C and D deliberately start empty: B then sees the gaps A misses, C writes examples that nobody fitted to the code, and D builds what is in the plan, not what was discussed while planning.
+Each feature gets a folder `docs/plans/<feature>/` and goes through five Claude Code contexts: session A, the plan reviewer (B), session C in the golden repository, session D, and the verifier (E). B, C, D and E deliberately start empty: B then sees the gaps A misses, C writes examples that nobody fitted to the code, D builds what is in the plan, not what was discussed while planning, and E tests the result without D's assumptions.
 
 No session starts, briefs or approves another one. Every hand-off is a script you run or a check that fails, never an instruction to Claude (see Deterministic hand-offs below).
 
@@ -255,6 +260,7 @@ No session starts, briefs or approves another one. Every hand-off is a script yo
 | B. Review (plan-reviewer, Sonnet, headless) | Answers 15 fixed questions on what the gate cannot check. Read-only; the script writes its report to `review.md` | You: `scripts/review-plan.sh <feature>` | Only the plan's path as prompt, plus `CLAUDE.md`, `docs/INVARIANTS.md` and `docs/rules.md`; code only to check a claim in the plan |
 | C. Examples (session in the golden repository) | Writes the examples for every game-rule criterion with `/write-examples`. The example reviewer, started by `review-examples.sh`, checks every expected outcome | You, in the golden repository | `docs/rules.md`, `docs/position-format.md` and the plan's criteria, read-only |
 | D. Build | Builds the plan with code and unit tests until the quick check is green, then pushes the branch and adds commits until CI is green; runs the blind examples without seeing them | You: `scripts/session.sh build <feature>`, which refuses a plan that isn't approved | Only the approved plan |
+| E. Verify (verifier, headless) | Checks that the built feature meets its requirements end to end and hunts for bugs: traceability script, calls against the running app, Playwright with two browsers, a review of the diff. Changes no code; the script writes its report to `verification.md` | You: `scripts/verify-feature.sh <feature>`, after D reports done | The approved plan's path, plus `docs/rules.md`, `docs/requirements.md`, `docs/INVARIANTS.md` and the diff against `main`; not D's conversation |
 
 ```mermaid
 flowchart TD
@@ -270,7 +276,9 @@ flowchart TD
   AP -->|example wrong| C
   AP -->|golden files ready| D["5. Session D: session.sh build"]
   D <-->|every commit| Q["Quick check, incl. check-scope.sh"]
-  D --> L[6. You try it locally]
+  D --> E["5b. You run verify-feature.sh: E verifies"]
+  E -->|"findings V-n"| D
+  E --> L[6. You try it locally]
   L -->|found| D
   L -->|OK: D opens PR| CI[7. CI: full gate, CodeQL, guard]
   CI -->|red: D adds commits| D
@@ -288,6 +296,7 @@ The whole process per feature, from requirement to deployment. The arrows back t
 3. You read the plan and the review and answer. Your comments go back to session A, which writes a `Decision:` under each finding F-n and an `Answer:` under each open question Q-n in `plan.md`. Run `review-plan.sh` again whenever you want a fresh review. When you're satisfied, you run `scripts/approve-plan.sh <feature>`. It refuses while `check-ids.sh --plan` fails, a finding has no decision or a question has no answer. If the plan changed after the last review, it shows the diff and asks whether to approve without a new review. Then it writes the plan's hash to `approved.sha256` and commits it, signed. From then on, `check-scope.sh` fails every commit that changes `plan.md`: changing an approved plan means approving it again.
 4. In the golden repository you run `/write-examples <feature>`. Session C writes the examples. You then run `review-examples.sh <feature>`, which runs the example reviewer headless against `docs/rules.md` and writes its report next to the examples. You approve them and run `approve-examples.sh`, which refuses examples whose review doesn't match the current file. All of this happens before anything is built. Only criteria linked to a game rule (R-xx) get examples; a feature without such criteria skips this step.
 5. You run `scripts/session.sh build <feature>`. It refuses unless `approved.sha256` matches `plan.md`, then starts session D with the base settings and the plan's path. D builds the plan: code and unit tests, while `scripts/run-examples.sh` runs the blind examples, which D never sees. Each step ends with a commit; the pre-commit hook runs the quick check (`scripts/gate.sh --quick`) and refuses the commit while it is red. That includes `check-scope.sh`: a changed `plan.md`, or a file the plan doesn't allow (a new dependency included), refuses the commit. If D needs another file, it stops and writes the request with its reason in `deviations.md`; you update the plan through session A and approve it again. For criteria that aren't game rules, D also writes the integration and Playwright tests, named after the criterion.
+5b. When D reports done, you run `scripts/verify-feature.sh <feature>`. It refuses unless `approved.sha256` matches `plan.md` and the quick check is green, starts the app with `scripts/dev.sh` (Postgres in Docker, server, frontend), and runs the verifier headless in a new process: fresh context, the plan's path as the only prompt, nothing saved for resuming. E writes probes only in `.verify/` (in `.gitignore`) and changes no code. The script writes the report to `docs/plans/<feature>/verification.md`, with the commit it verified, and commits it, signed. D answers every blocker and major finding V-n in `deviations.md`: `V-n fixed in <commit>`, with a test named after the criterion, or `V-n disputed: <reason>` for you to decide. Run the script again after the fixes whenever you want a fresh verification.
 6. You try the feature locally with `scripts/dev.sh`: you walk through the acceptance criteria by hand. If you find something, it goes back to session D, which is still open.
 7. After your OK, session D pushes the branch and opens a pull request. CI runs the full gate, including the integration tests and the blind examples, plus the completeness check, Playwright and CodeQL, and the guard from `main` checks the protected paths. Branch protection on `main` allows the merge only when all of them are green. If CI is red, D reads the failed checks, fixes the cause in new commits and pushes again, until CI is green.
 8. You read the diff, CI's verdict and `deviations.md`, and merge. One plan is one pull request: the plan, its review, its approval and the code are on the same branch. The merge deploys automatically.
@@ -305,9 +314,10 @@ The whole process per feature, from requirement to deployment. The arrows back t
 | D stays within the allowed files and adds no dependencies | An instruction in `CLAUDE.md` | `check-scope.sh` in the quick check and in CI; Dependabot branches are exempt |
 | Each session has its own restrictions | You had to type `--settings` or `--disallowedTools` correctly | `session.sh` starts every session with its fixed settings file and first prompt |
 | Sessions start empty | Auto memory is shared by every session in this checkout; a resumed session keeps its history | Auto memory is off in `.claude/settings.json`; `session.sh` never resumes and loads only project and local settings, not your user settings |
-| Sessions don't talk to each other | The tutor was told not to message D | `SendMessage` is denied for every session; `Agent` is denied for A and the tutor |
+| Sessions don't talk to each other | The tutor was told not to message D | `SendMessage` is denied for every session; `Agent` is denied for A, E and the tutor |
 | Claude can't loosen its own guardrails | `.claude/`, `CLAUDE.md` and the docs weren't protected | They're protected paths: sandbox, deny rules and the guard |
 | C's examples get reviewed | Session C was told to start the example reviewer | You run `review-examples.sh`; `approve-examples.sh` refuses unreviewed examples |
+| The built feature is verified, and its findings are answered | Nothing; only you, trying it locally | You run `verify-feature.sh`; `check-ids.sh --complete` in CI refuses a feature without `verification.md`, and any blocker or major V-n without an answer in `deviations.md` |
 | A pushed commit stays visible | A deny rule on the command text | A ruleset blocks force pushes and deletions on every branch |
 | Migrations stay compatible | Only plan-reviewer check 15 | `check-migrations.sh`: applied migrations never change, and a destructive statement fails unless the approved plan lists it |
 | Hosting rules: no timers, Hikari, exposed endpoints | Instructions in the brief | ArchUnit and a configuration test (see Backend: layers) |
@@ -322,12 +332,12 @@ What stays an instruction on purpose: when D pushes (a push only starts CI; only
 | Stage | What runs | Enforced by |
 | --- | --- | --- |
 | Every commit | The quick check (`scripts/gate.sh --quick`): build with Error Prone, unit tests, ArchUnit, frontend lint and unit tests, Steiger, `check-skips.sh`, `check-scope.sh`, `check-migrations.sh`, gitleaks, ID format. No Docker and no blind examples, so it stays well under 2 minutes. A commit that only changes files in `docs/plans/` runs only gitleaks, the ID format and `check-scope.sh` | The pre-commit hook. The sandbox and deny rules for `--no-verify` and `.githooks/` make skipping it harder, but CI is the authority |
-| Pull request | The full gate: the quick check plus the integration tests with Testcontainers, SpotBugs with FindSecBugs, PMD CPD, size-limit and the blind examples (with a read-only key to the golden repository). Also `check-ids.sh --complete` (every game-rule criterion of merged plans has an approved example, every other criterion a test), the check that the sandbox list matches `docs/protected-paths.txt`, Playwright in Chromium and CodeQL. Next to it, the guard from `main`: signatures on changes to protected paths. Red: session D adds commits until it is green | GitHub Actions; the guard runs on `pull_request_target`. Branch protection on `main` requires both, with no admin bypass |
+| Pull request | The full gate: the quick check plus the integration tests with Testcontainers, SpotBugs with FindSecBugs, PMD CPD, size-limit and the blind examples (with a read-only key to the golden repository). Also `check-ids.sh --complete` (every game-rule criterion of merged plans has an approved example, every other criterion a test, and every feature a `verification.md` whose blocker and major findings are answered in `deviations.md`), the check that the sandbox list matches `docs/protected-paths.txt`, Playwright in Chromium and CodeQL. Next to it, the guard from `main`: signatures on changes to protected paths. Red: session D adds commits until it is green | GitHub Actions; the guard runs on `pull_request_target`. Branch protection on `main` requires both, with no admin bypass |
 | Weekly | Playwright in Chromium, Firefox and WebKit; the ZAP scan against the live link, which opens an issue when it finds something | A scheduled GitHub Actions workflow |
 
 The quick check needs no Docker and stays within Claude's default command time limit of 2 minutes, so `git commit` runs inside the sandbox. Everything slow runs on the pull request: the integration tests, the static analysis, the blind examples, Playwright and CodeQL. While building, D runs the unit tests for the code it changes and `scripts/run-examples.sh`; it can't run the integration tests itself, because the sandbox has no Docker. When CI is red, D doesn't wait for you: it reads the failed checks (`gh run list --branch <branch>`, `gh run view --log-failed`), fixes the cause in new commits and pushes again until CI is green. It never amends, rebases or force-pushes a pushed branch, so every fix stays visible in the pull request. If the quick check grows past about 2 minutes, move its slowest part to CI. The completeness check waits for CI, because halfway through a feature the examples of later steps have no tests yet.
 
-If Claude makes the same mistake twice, turn it into a guard (an ArchUnit test, a lint rule, a script in the gate or an invariant) instead of another line in `CLAUDE.md`. Later, from phase 2, an extra review session can lay D's diff next to the plan (guardrail 19).
+If Claude makes the same mistake twice, turn it into a guard (an ArchUnit test, a lint rule, a script in the gate or an invariant) instead of another line in `CLAUDE.md`. Session E lays the built feature next to the plan and the requirements (guardrail 19, review by a second session).
 
 **Session launcher: `scripts/session.sh`**
 
@@ -339,6 +349,22 @@ Every session starts through this script, never with a bare `claude`. It runs `c
 | `session.sh build <feature>` | None: the base denies `SendMessage` and every protected path | The path of the approved plan | `approved.sha256` is missing or doesn't match `plan.md` |
 | `session.sh tutor` | `settings.tutor.json`: plan mode, Tutor output style, no Edit, Write, NotebookEdit, `Agent` or `SendMessage`, sandbox writes denied in the checkout | None | — |
 | `review-plan.sh <feature>` (session B) | `settings.review.json`: headless (`-p`), `--agent plan-reviewer`, `--tools Read,Grep,Glob`, `--no-session-persistence` | The plan's path | `check-ids.sh --plan` fails |
+| `verify-feature.sh <feature>` (session E) | `settings.verify.json`: headless (`-p`), `--agent verifier`, `--no-session-persistence`; Read, Grep, Glob and a sandboxed Bash that writes only to `.verify/` and reaches only the local app; no Edit, Write, `Agent` or `SendMessage` | The plan's path | `approved.sha256` doesn't match `plan.md`, or the quick check is red |
+
+**Session E: the verifier**
+
+The verifier checks the built feature as a whole, the way a player and an attacker would, before you try it yourself. B checks the plan before anything is built and CI checks known expectations; E looks for what nobody wrote a check for. It reports findings and never fixes them: whoever judges doesn't build. A probe that finds a bug becomes a permanent test, written by D with the criterion's ID.
+
+| Method | What it checks |
+| --- | --- |
+| Traceability (script) | Every AC-n has code and a test with its ID; every requirement the plan names (R, P, D, F) is covered |
+| Calls against the running app | REST and WebSocket with two seat tokens: no hidden rank in any message (I-02), a foreign or missing token refused (P-03), oversized and broken messages refused, two simultaneous moves give exactly one (I-03), the game continues after a reconnect and after a server restart |
+| Playwright with two browsers | Both players play the feature through the real UI, including the WebSocket timeout and reconnect |
+| Review of the diff | What the gate can't see: a database query per move, a lazy-loaded relation, a value from the client the server should compute |
+
+Its report has the same shape as B's: a table of findings V-1, V-2, … with severity (blocker, major, minor), steps to reproduce, the requirement or criterion involved, and the commit verified. E has no access to the golden repository (the base settings deny it, as for D), can't edit code, the plan or tests, and doesn't talk to other sessions.
+
+Open point, checked in the dry run (item 38 of the phase 0 checklist): whether a sandboxed Bash on Linux/WSL2 can reach the app on `localhost` without opening other network access. If it can't, `verify-feature.sh` runs E's probes from `.verify/` outside the sandbox, like `run-examples.sh`, and passes their output back to E.
 
 **First version of `CLAUDE.md`:**
 
@@ -355,6 +381,7 @@ Every session starts through this script, never with a bare `claude`. It runs `c
 - The game rules are in docs/rules.md.
 - While working, run only the tests for the code you change.
 - A commit runs the quick check (scripts/gate.sh --quick). If the commit is refused, fix the cause and commit again.
+- Answer every blocker and major finding V-n in docs/plans/<feature>/verification.md in deviations.md: "V-n fixed in <commit>" with a test named after the criterion, or "V-n disputed: <reason>" and stop for the user's decision.
 - When the user says the feature is ready, push the branch and open a pull request. If CI is red, read the failed checks (gh run list --branch <branch>, gh run view --log-failed), fix the cause in new commits and push again until CI is green. Never amend, rebase or force-push a pushed branch.
 - Never use git commit --no-verify and never change .githooks/.
 - Write code and unit tests together. The approved examples live in a separate repository that you can't read; scripts/run-examples.sh runs them and shows which fail, with your own outcome.
@@ -755,7 +782,7 @@ Three phases. After phase 2, two people can play a full game against each other 
 
 | Phase | What we build | Done when |
 | --- | --- | --- |
-| 0. Foundation | Repository, Maven modules `engine` and `server`, frontend skeleton served by the server, Neon database with Flyway, `gate.sh`, pre-commit hook, GitHub Actions, `CLAUDE.md`, sandbox and deny list, invariant register, `/plan-feature` skill, plan-reviewer agent, `session.sh`, `review-plan.sh`, `approve-plan.sh`, `check-scope.sh` and `check-migrations.sh`, tutor output style and learning-log hook, protected-path list, signing key and guard workflow, Claude's fine-grained GitHub token, the runtime and deploy service accounts, private golden repository with `/write-examples`, the example reviewer, `review-examples.sh` and `approve-examples.sh`, `GoldenExamplesTest` and `scripts/run-examples.sh`, walking skeleton with automatic deploy, `docs/position-format.md` | The gate is green in CI, a deliberately wrong import makes the gate fail, and the server runs the first Flyway migration on Neon. A walking skeleton is live on a public link: create a game, get an invite link, see an empty board. The weekly ZAP scan runs against it |
+| 0. Foundation | Repository, Maven modules `engine` and `server`, frontend skeleton served by the server, Neon database with Flyway, `gate.sh`, pre-commit hook, GitHub Actions, `CLAUDE.md`, sandbox and deny list, invariant register, `/plan-feature` skill, plan-reviewer agent, verifier agent, `session.sh`, `review-plan.sh`, `approve-plan.sh`, `verify-feature.sh`, `check-scope.sh` and `check-migrations.sh`, tutor output style and learning-log hook, protected-path list, signing key and guard workflow, Claude's fine-grained GitHub token, the runtime and deploy service accounts, private golden repository with `/write-examples`, the example reviewer, `review-examples.sh` and `approve-examples.sh`, `GoldenExamplesTest` and `scripts/run-examples.sh`, walking skeleton with automatic deploy, `docs/position-format.md` | The gate is green in CI, a deliberately wrong import makes the gate fail, and the server runs the first Flyway migration on Neon. A walking skeleton is live on a public link: create a game, get an invite link, see an empty board. The weekly ZAP scan runs against it |
 | 1. Game rules | `engine`, in the order of the requirements doc. Board, pieces, setup and turns (R-01 to R-04) share one plan; after that one feature per requirement: movement, attack, Bomb and Flag, Spy, Scout, two-squares rule, more-squares rule, end of the game | Every rule in the requirements doc has a test: a golden file for a board outcome, an assertion for a sentence |
 | 2. Play | `server` with WebSocket and game storage, frontend with setup and play, joining through the invite link with seat tokens. Each feature is a vertical slice across message, api, game, store and the frontend, in one plan and one pull request; its steps go backend, contract, frontend | Two browsers play a game to the end, also after reconnecting and after a server restart, on a public link |
 

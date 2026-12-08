@@ -35,17 +35,18 @@
 - When a game is created, first remove games without a move for 7 days.
 
 ## Workflow
-- Four sessions: A writes the feature plan, B reviews it, C writes blind examples in a separate repository, D builds. Each has its own instructions and settings.
-- No session starts, briefs or approves another. The user starts each one with a script (`scripts/session.sh`, `scripts/review-plan.sh`); a session never resumes and shares no memory with another.
+- Five sessions: A writes the feature plan, B reviews it, C writes blind examples in a separate repository, D builds, E verifies the built feature end to end and reports bugs without fixing them. Each has its own instructions and settings.
+- No session starts, briefs or approves another. The user starts each one with a script (`scripts/session.sh`, `scripts/review-plan.sh`, `scripts/verify-feature.sh`); a session never resumes and shares no memory with another.
 - A feature plan is `docs/plans/<feature>/plan.md`: goal, rules, criteria AC-n (R-xx.y), allowed files, steps. From phase 2, a feature is one vertical slice from `message` to the frontend.
 - `scripts/approve-plan.sh` (the user) freezes the plan with its hash. After that, `scripts/check-scope.sh` refuses any change to the plan and any file outside its allowed files. D writes deviations and requests in `docs/plans/<feature>/deviations.md`.
 - Only criteria linked to a game rule (R-xx) get blind examples. D writes the tests for all other criteria (integration or Playwright), with the criterion's ID in the name.
 - D commits once per step. `scripts/run-examples.sh` shows failing examples by ID, criterion and D's own outcome, never the expected outcome.
+- After D is done, `scripts/verify-feature.sh` (the user) runs E, which writes `docs/plans/<feature>/verification.md` with findings V-n. D answers each blocker and major finding in `deviations.md`.
 - After the user's OK, D pushes the branch and opens a pull request. If CI is red, D fixes it in new commits.
 
 ## Checks
 - **Every commit** (`scripts/gate.sh --quick`): build with Error Prone `-Werror`, unit tests, ArchUnit, ESLint `--max-warnings 0`, frontend unit tests, Steiger, skip check, scope check, migration check, gitleaks, ID format.
-- **Pull request:** the above plus integration tests, blind examples, SpotBugs with FindSecBugs, PMD CPD, size-limit, completeness check, protected-paths check, Playwright, CodeQL.
+- **Pull request:** the above plus integration tests, blind examples, SpotBugs with FindSecBugs, PMD CPD, size-limit, completeness check (including answered V-n findings), protected-paths check, Playwright, CodeQL.
 
 ## Never
 - Change a protected path (listed in `docs/protected-paths.txt`): `.githooks/`, `scripts/`, `.github/`, `.claude/`, `CLAUDE.md`, `docs/` except a feature's `plan.md` and `deviations.md`, the architecture tests, `GoldenExamplesTest`, the linter configs.

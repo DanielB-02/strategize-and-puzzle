@@ -22,6 +22,26 @@ Work in rounds, not one item per request. Each round ends where the next step ne
 
 You can do items 44, 48 and 51–55 any time, in parallel with rounds A to C: they don't depend on anything Claude builds. Don't run Claude sessions in parallel in phase 0: most items touch the same `pom.xml`, `package.json` and `gate.sh`.
 
+## Status (end of 2026-12-08)
+
+- **Round A done.** The proposal and its approval are in `docs/phase0-proposal.md`: Spring Boot 4.2.0 with springdoc 3.2.1; the image build (Jib or Buildpacks) is decided at item 56; the FSD skill is local and gitignored (option b).
+- **Round B done:** items 1–8, 11, 13–21, one commit each on `phase0/sandbox`. Item 27 is committed only for `.learning/` in `.gitignore`.
+- **Moved to round C:** Claude may not change its own settings, so items 27–32 are drafts in `.drafts/.claude/`: `settings.json` (adds only `autoMemoryEnabled: false`, the `SendMessage` and `Edit(~/.claude/**)` deny rules and the async Stop hook), `settings.plan.json`, `settings.review.json`, `settings.tutor.json`, `agents/plan-reviewer.md`, `skills/plan-feature/SKILL.md`, `output-styles/tutor.md`. Review them in the round C sitting.
+- **Added:** session E, the verifier (items 67–71, plan section "Session E: the verifier").
+
+### Open points for round C and later
+
+1. **Item 10 vs item 16.** `OpenApiSpecTest` writes `frontend/src/shared/api/openapi.json` with `java.nio.file` (write only, never reads). The ArchUnit draft needs a second, write-only exception for that one test, or another way to write the spec.
+2. **Item 25.** The gate must fail when `openapi.json` or `shared/api/schema.d.ts` differ after the tests and `npm run gen:api` (`git diff --exit-code`). The full gate runs `mvn -Pfull verify` (SpotBugs, CPD, Failsafe for `*IT`) and `npm run size`; the quick check needs `npm run build` before the Maven build, so the frontend is packaged.
+3. **Item 37.** The Claude Code docs don't say whether sandbox `allowWrite` can make an exception inside a `denyWrite` folder (needed for `plan.md`, `deviations.md` and this checklist). Permission allow rules can't carve exceptions out of deny rules, which is why the drafts use `defaultMode: "dontAsk"` with narrow allow rules. Test it before relying on it.
+4. **Item 36.** The Stop hook in the `settings.json` draft calls `scripts/learning-log.sh`, which doesn't exist yet, and it also fires in the tutor session; the script could skip plan mode.
+5. **Sandbox enforcement.** `npx playwright install chromium` downloaded from a host that isn't in the network allowlist and wrote to `~/.cache`, which the sandbox settings don't allow. Check that the sandbox enforces as intended (the user, not Claude).
+6. **Item 52.** The `neon-url` secret must be a JDBC URL: `jdbc:postgresql://<host>/<db>?user=<user>&password=<password>&sslmode=require`, not Neon's `postgresql://` URI.
+7. **openapi-typescript 7.13.0** declares `typescript ^5.x` as a peer; an npm `overrides` entry in `frontend/package.json` points it at TypeScript 6. Generation was checked with a sample spec. Drop the override when upstream supports TypeScript 6.
+8. **Not run yet:** the integration tests (`StrategizeAndPuzzleApplicationIT`, `FirstMigrationIT`; no Docker in the sandbox, so the first migration has never run on Postgres) and the Playwright smoke test (Chromium lacks system libraries on this machine: `sudo npx playwright install-deps`). CI is the first place both run.
+9. **Steiger** runs without the FSD plugin until `frontend/steiger.config.js` (item 11, config) is in place.
+10. **Item 49, undecided.** Claude recommends allowing only merge commits on `main` (no squash), so the user's signed commits on protected paths stay in `main`'s history.
+
 ## Notes from the comparison
 
 - The plan puts the Maven parent at `backend/pom.xml`. The repository has it at the root `pom.xml`. The items below use the root `pom.xml`.

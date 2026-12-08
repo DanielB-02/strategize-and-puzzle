@@ -28,6 +28,8 @@ You can do items 44, 48 and 51–55 any time, in parallel with rounds A to C: th
 - **Round B done:** items 1–8, 11, 13–21, one commit each on `phase0/sandbox`. Item 27 is committed only for `.learning/` in `.gitignore`.
 - **Moved to round C:** Claude may not change its own settings, so items 27–32 are drafts in `.drafts/.claude/`: `settings.json` (adds only `autoMemoryEnabled: false`, the `SendMessage` and `Edit(~/.claude/**)` deny rules and the async Stop hook), `settings.plan.json`, `settings.review.json`, `settings.tutor.json`, `agents/plan-reviewer.md`, `skills/plan-feature/SKILL.md`, `output-styles/tutor.md`. Review them in the round C sitting.
 - **Added:** session E, the verifier (items 67–71, plan section "Session E: the verifier").
+- **Round C drafted (2026-12-08):** items 9, 10, 11 (config), 12, 22–25, 33–36 and 67–70 are in `.drafts/` under their real paths; item 71 and the `.verify/` line of item 69 are committed. Item 70 lives in `check-ids.sh` (`--complete`). What was tested: the ArchUnit drafts ran from a temporary package against deliberate violations; the whole quick gate ran green with every draft in place (38 s, gitleaks stubbed); the plan → review → approve → build → verify → reopen flow ran in a scratch repository with a fake `claude` and signed commits. Not tested: `dev.sh` (Docker), the full gate, and real `claude` runs (item 38).
+- **Round C, still open in the drafts:** `ServerRulesArchitectureTest` has one `TODO(human)`: how a record in `message` marks itself as incoming.
 
 ### Open points for round C and later
 
@@ -41,6 +43,17 @@ You can do items 44, 48 and 51–55 any time, in parallel with rounds A to C: th
 8. **Not run yet:** the integration tests (`StrategizeAndPuzzleApplicationIT`, `FirstMigrationIT`; no Docker in the sandbox, so the first migration has never run on Postgres) and the Playwright smoke test (Chromium lacks system libraries on this machine: `sudo npx playwright install-deps`). CI is the first place both run.
 9. **Steiger** runs without the FSD plugin until `frontend/steiger.config.js` (item 11, config) is in place.
 10. **Item 49, undecided.** Claude recommends allowing only merge commits on `main` (no squash), so the user's signed commits on protected paths stay in `main`'s history.
+
+Added in round C. Points 1, 2, 4 and 9 above are handled in the drafts: `ForbiddenAccessArchitectureTest` lets `OpenApiSpecTest` call only `Path.of`, `Path.getParent`, `Files.createDirectories` and `Files.writeString`; `gate.sh` builds the frontend before Maven and checks the contract drift; `learning-log.sh` skips plan mode and `LEARNING_LOG=off` (set by `session.sh tutor`, `review-plan.sh` and `verify-feature.sh`); `steiger.config.js` turns on the FSD plugin.
+
+11. **Item 12 deviates from the plan:** ESLint's own `no-restricted-imports` instead of `import/no-restricted-paths`, which needs `eslint-plugin-import`, a new dependency. Claude couldn't read the current `eslint.config.js`, so the draft is a whole file: keep your base and copy the I-01 block if they differ.
+12. **Item 25, `gate.sh` is a full replacement** for the same reason. gitleaks is not installed on this machine; once this gate is in place, every commit fails until it is. The gitleaks command line (`gitleaks git --staged`, `--log-opts`) is unverified: check it with `gitleaks git --help`.
+13. **Test names for criteria without an R criterion:** `check-ids.sh --complete` looks for `<feature> AC-<n>` (for example `create-game AC-2`) in a test source, because AC numbers repeat across plans. `CLAUDE.md` and the template only say "the criterion's ID in its name". Decide before item 37 whether to write the exact form there.
+14. **`check-scope.sh` lets branches other than `feature/*` and `dependabot/*` through** (needed in phase 0). Decide later whether CI refuses them.
+15. **`approve-plan.sh --reopen <feature>`** is new: it removes `approved.sha256` (signed), so session A can change an approved plan, which is then reviewed and approved again. Without it, `check-scope.sh` refuses every change to an approved plan, including the one you asked for.
+16. **Scheduling rule vs. idle sockets:** item 10 forbids `@Scheduled`, `@EnableScheduling` and `TaskScheduler`. Closing a socket after 10 minutes without a move (phase 2, guardrail 24) needs a timer that never touches the database; that feature's plan must name how (for example the WebSocket container's idle timeout).
+17. **Session E, unverified until the dry run (item 38):** `verify-feature.sh` runs E with `--restricted`, so `settings.verify.json` holds the whole configuration (the base can't be narrowed by merging). Check that `--agent verifier` still finds the agent, that the sandbox reaches `localhost:8080`, and the settings keys (Claude couldn't compare them with the current `settings.json`). Also unverified: whether the Stop hook sends `last_assistant_message` (`learning-log.sh` falls back to the transcript).
+18. **`ForbiddenAccessArchitectureTest` needs engine's test classes:** run the server tests from the root or with `-am`. The full gate passes `-Dgolden.dir`; item 42 can read that property.
 
 ## Notes from the comparison
 

@@ -1,0 +1,13 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Strategize and Puzzle API",
+    "version" : "1"
+  },
+  "servers" : [ {
+    "description" : "Generated server url",
+    "url" : "http://localhost"
+  } ],
+  "paths" : { },
+  "components" : { }
+}

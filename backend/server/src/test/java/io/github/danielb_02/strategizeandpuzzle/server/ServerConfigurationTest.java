@@ -11,26 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * Checks the hosting configuration in application.properties (docs/brief.md, Hosting constraints).
- *
- * <p>Runs without a database: the URL points at a closed port, Flyway is off and Hibernate doesn't read JDBC
- * metadata or validate the schema at startup. Hikari only connects on first use, so the context starts. If anything queried the
- * database at startup or in a health check, this test would fail.
- */
-@SpringBootTest(
-        properties = {
-            "DATABASE_URL=jdbc:postgresql://127.0.0.1:1/unreachable",
-            "spring.flyway.enabled=false",
-            "spring.jpa.hibernate.ddl-auto=none",
-            "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect",
-            "spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false"
-        })
-@AutoConfigureMockMvc
+/** Checks the hosting configuration in application.properties (docs/brief.md, Hosting constraints). */
+@SpringBootTestWithoutDatabase
 class ServerConfigurationTest {
 
     @Autowired

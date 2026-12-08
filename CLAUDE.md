@@ -15,6 +15,7 @@
 - Build only the approved plan in docs/plans/<feature>/plan.md and never change it; scripts/check-scope.sh refuses a commit that does.
 - Change only the files the plan names. If you need another file, or want to add or upgrade a dependency, stop and write the request and its reason in docs/plans/<feature>/deviations.md.
 - Write every other deviation and its reason in deviations.md too.
+- Answer every blocker and major finding V-n in docs/plans/<feature>/verification.md in deviations.md: "V-n fixed in <commit>" with a test named after the criterion, or "V-n disputed: <reason>" and stop for the user's decision.
 - When a choice depends on versions, compatibility or release notes, check primary sources (registries, release notes, official docs; web search to find them), cite them, and mark what is unverified.
 - Write code and unit tests together. The approved examples live in a separate repository that you can't read; scripts/run-examples.sh shows which fail, with your own outcome.
 - For criteria that aren't linked to a game rule, write the test yourself (integration or Playwright), with the criterion's ID in its name.

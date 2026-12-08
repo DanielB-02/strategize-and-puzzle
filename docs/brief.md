@@ -7,7 +7,7 @@
 
 ## Stack
 - **engine:** Java 25, JDK only. Records, enums, sealed interfaces; a move returns a new position. A game keeps its move history (needed for the two-squares and more-squares rules).
-- **server:** Spring Boot 4.1.x (Web, WebSocket, Validation, Data JPA, Flyway). Serves the built frontend: one origin, CORS off.
+- **server:** Spring Boot 4.2.x (Web, WebSocket, Validation, Data JPA, Flyway). Serves the built frontend: one origin, CORS off.
 - **frontend:** React, TypeScript, Vite, Feature-Sliced Design (start with app, pages, shared).
 - **API types:** springdoc-openapi generates the spec, openapi-typescript the frontend types. The frontend uses only those.
 - **Database:** PostgreSQL (Neon). Store setups and moves only; derive positions.

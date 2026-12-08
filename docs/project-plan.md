@@ -47,11 +47,11 @@ Two backend modules and a frontend; the basic version needs no more.
 | Part | Choice | Why |
 | --- | --- | --- |
 | `engine` | Java 25, no framework: records, enums, sealed interfaces; a move returns a new position | The game rules as an object model. Fast to test |
-| `server` | Spring Boot 4.1.x: Web, WebSocket, Validation, Data JPA, Flyway | Manages and stores games, sends each player only what they may see, and serves the built frontend |
+| `server` | Spring Boot 4.2.x: Web, WebSocket, Validation, Data JPA, Flyway | Manages and stores games, sends each player only what they may see, and serves the built frontend |
 | Database | PostgreSQL on Neon | Games survive a restart or deploy |
 | `frontend` | TypeScript, React, Vite, Feature-Sliced Design | Shows the board and sends moves. Contains no game rules. Its build is packaged into the server |
 | API contract | springdoc-openapi 3.x; the records in the `message` package are added to the spec as schemas, and openapi-typescript generates all TypeScript types from it | One contract for REST and WebSocket. A test writes the spec to a committed file and CI fails when it drifts; the frontend stops compiling when the API changes |
-| Build | Maven (multi-module) with the Maven Wrapper, npm with `package-lock.json` | Every version is fixed in a file: the parent `pom.xml` (Spring Boot 4.1.x manages most libraries; the plugins and ArchUnit 1.4.1 or later are pinned there), `package-lock.json`, and GitHub Actions pinned to a commit hash. At the start of phase 0, check once for newer patch releases |
+| Build | Maven (multi-module) with the Maven Wrapper, npm with `package-lock.json` | Every version is fixed in a file: the parent `pom.xml` (Spring Boot 4.2.x manages most libraries; the plugins and ArchUnit 1.4.1 or later are pinned there), `package-lock.json`, and GitHub Actions pinned to a commit hash. At the start of phase 0, check once for newer patch releases |
 | Tests | JUnit 5, AssertJ, Testcontainers (Postgres), Playwright | `GoldenExamplesTest` runs the blind examples from the golden repository with a plain comparison; Testcontainers gives every test run its own empty database |
 | CI | GitHub Actions | Free for public repositories |
 

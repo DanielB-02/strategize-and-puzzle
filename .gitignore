@@ -30,3 +30,8 @@ Thumbs.db
 # Source: github.com/feature-sliced/skills, folder feature-sliced-design (SKILL.md, references/),
 # commit 5e95aaebb84541742686e56352b7569acf4306f1 (tag 0.2.0).
 .claude/skills/feature-sliced-design/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/

@@ -11,7 +11,8 @@
     "lint:fsd": "steiger src",
     "test": "vitest run",
     "size": "size-limit",
-    "gen:api": "openapi-typescript src/shared/api/openapi.json -o src/shared/api/schema.d.ts"
+    "gen:api": "openapi-typescript src/shared/api/openapi.json -o src/shared/api/schema.d.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@feature-sliced/steiger-plugin": "0.8.2",
+    "@playwright/test": "^1.65.2",
     "@size-limit/file": "^14.3.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

@@ -4,6 +4,7 @@
 
 ## Phase 0 (remove this section when phase 0 is done)
 - There are no feature plans yet. Work from the user's instructions and the rounds in docs/phase0-checklist.md: within a round, go through the items in order, one commit per item, and stop at the end of the round.
+- Sessions don't share memory, so the checklist is the hand-off between them. Start every phase 0 session by reading its Status section. End every round by updating it: what's done, what was tested and what wasn't, the open points, and anything still waiting for the user (such as a TODO(human)). Write down the reasons, not only the results: a new session sees only the files.
 - For a protected path you can't write, put the draft in .drafts/ under the same path; the user copies it into place.
 - You may add the dependencies the brief names. Propose any other dependency first.
 - Files that don't exist yet (docs/INVARIANTS.md, docs/plans/, docs/protected-paths.txt, scripts/run-examples.sh, scripts/check-scope.sh) are built later in phase 0; ignore rules that refer to them until then.

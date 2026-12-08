@@ -38,3 +38,6 @@ frontend/blob-report/
 
 # Learning log written by the Stop hook (scripts/learning-log.sh)
 .learning/
+
+# Session E's probes (scripts/verify-feature.sh)
+.verify/

@@ -25,3 +25,8 @@ Thumbs.db
 
 # Drafts of protected files, copied into place by the user (phase 0)
 .drafts/
+
+# Official FSD skill, kept local because its repository has no licence (docs/phase0-proposal.md, item 14).
+# Source: github.com/feature-sliced/skills, folder feature-sliced-design (SKILL.md, references/),
+# commit 5e95aaebb84541742686e56352b7569acf4306f1 (tag 0.2.0).
+.claude/skills/feature-sliced-design/

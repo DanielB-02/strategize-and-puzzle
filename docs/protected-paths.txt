@@ -1,0 +1,31 @@
+# Protected paths (guardrail 21). Read by the guard workflow (signatures on every change to these paths)
+# and by the consistency check that compares them with the sandbox denyWrite list and the Edit deny rules.
+#
+# Format, one entry per line, paths from the repository root:
+#   path/      a folder and everything in it
+#   path       one file
+#   !pattern   an exception to the entries above; * matches within one folder
+# Blank lines and lines starting with # are ignored.
+
+.githooks/
+scripts/
+.github/
+.claude/
+CLAUDE.md
+docs/
+.gitleaks.toml
+
+# Architecture tests and the test that runs the blind examples
+backend/server/src/test/java/io/github/danielb_02/strategizeandpuzzle/architecture/
+backend/engine/src/test/java/io/github/danielb_02/strategizeandpuzzle/engine/GoldenExamplesTest.java
+
+# Linter configs
+frontend/eslint.config.js
+frontend/steiger.config.js
+
+# Session A writes the plan and session D the deviations; review.md and approved.sha256 stay protected.
+!docs/plans/*/plan.md
+!docs/plans/*/deviations.md
+
+# Until item 66 of the phase 0 checklist deletes it, so Claude can tick items off.
+!docs/phase0-checklist.md

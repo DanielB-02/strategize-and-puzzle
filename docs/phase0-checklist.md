@@ -2,11 +2,25 @@
 
 Remaining phase 0 work, compared with `docs/project-plan.md` (Phases table, phase 0, and the chapter Working with Claude Code) on 2026-12-08. The plan now includes the deterministic hand-offs (Working with Claude Code, Deterministic hand-offs).
 
-**Who:** *Claude* = Claude Code in this repository. *You* = everything on GitHub, in Google Cloud and with your signing key. *You (Claude drafts)* = a protected path: Claude gives you the content, and you commit it, signed.
+**Who:** *Claude* = Claude Code in this repository. *You* = everything on GitHub, in Google Cloud and with your signing key. *You (Claude drafts)* = a protected path: Claude writes the draft to `.drafts/` under the same path (for example `.drafts/scripts/check-skips.sh`), and you read it, copy it into place and commit it, signed. `.drafts/` is in `.gitignore`.
 
 **Protected paths, in two steps.** Today the sandbox protects `.githooks/`, `scripts/`, `.github/`, the architecture tests, `GoldenExamplesTest`, the linter configs and `.gitleaks.toml`. Item 37 adds `.claude/`, `CLAUDE.md` and `docs/` (except a feature's `plan.md` and `deviations.md`, and this checklist until item 66 deletes it, so Claude can tick items off). So Claude writes those files before item 37, and only drafts them after it.
 
 **Propose first** = a dependency or tool the brief doesn't name. Per `CLAUDE.md` phase 0, Claude proposes it before adding it.
+
+## Rounds
+
+Work in rounds, not one item per request. Each round ends where the next step needs your approval or your signing key. Within a round, Claude works through the items in order, one commit per item, without stopping.
+
+| Round | Items | Stops for you |
+|---|---|---|
+| A. Proposal | One proposal for every "propose first" dependency (items 2, 3, 4, 11, 13, 14): versions, why, alternatives | One approval |
+| B. Claude builds | 1–8, 11 (dependency), 13–21, 27–32 | None until the round is done |
+| C. Drafts | 9, 10, 11 (config), 12, 22–25, 33–36, written to `.drafts/` | One sitting: you read, copy into place and commit, signed |
+| D. Lock and dry run | 37, 38 | Your signed commit, then the dry run together |
+| E. Golden repository, CI, deploy | 39–66 | Several; mostly your items, with drafts for the workflows |
+
+You can do items 44, 48 and 51–55 any time, in parallel with rounds A to C: they don't depend on anything Claude builds. Don't run Claude sessions in parallel in phase 0: most items touch the same `pom.xml`, `package.json` and `gate.sh`.
 
 ## Notes from the comparison
 

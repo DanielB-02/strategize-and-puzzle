@@ -3,7 +3,8 @@
 @docs/brief.md
 
 ## Phase 0 (remove this section when phase 0 is done)
-- There are no feature plans yet. Work from the user's instructions, in small steps, one commit per step.
+- There are no feature plans yet. Work from the user's instructions and the rounds in docs/phase0-checklist.md: within a round, go through the items in order, one commit per item, and stop at the end of the round.
+- For a protected path you can't write, put the draft in .drafts/ under the same path; the user copies it into place.
 - You may add the dependencies the brief names. Propose any other dependency first.
 - Files that don't exist yet (docs/INVARIANTS.md, docs/plans/, docs/protected-paths.txt, scripts/run-examples.sh, scripts/check-scope.sh) are built later in phase 0; ignore rules that refer to them until then.
 

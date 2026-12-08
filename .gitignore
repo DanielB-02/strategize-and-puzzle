@@ -22,3 +22,6 @@ Thumbs.db
 
 # Claude Code (local settings hold GH_TOKEN)
 .claude/settings.local.json
+
+# Drafts of protected files, copied into place by the user (phase 0)
+.drafts/

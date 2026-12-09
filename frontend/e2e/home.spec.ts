@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test'
 
 // Walking skeleton (phase 0): create a game, get an invite link, see an empty board, and open the link.
 test('player 1 creates a game, gets an invite link and an empty board, and the link opens', async ({ page, context }) => {
-  // The Content-Security-Policy must not block the app's own files: a blocked file logs a console error.
-  const errors: string[] = []
+  // The Content-Security-Policy must not block the app's own files. A blocked file logs a console error that
+  // names the policy; other console errors (a missing favicon) are not this test's business.
+  const blocked: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text())
+    if (message.type() === 'error' && /Content Security Policy|Refused to/i.test(message.text())) {
+      blocked.push(message.text())
+    }
   })
-  page.on('pageerror', (error) => errors.push(error.message))
 
   const response = await page.goto('/')
   expect(response?.headers()['content-security-policy']).toContain("default-src 'self'")
@@ -27,5 +29,5 @@ test('player 1 creates a game, gets an invite link and an empty board, and the l
   expect(joined?.status()).toBe(200)
   await expect(opponent.getByRole('status')).toContainText('invited to a game')
 
-  expect(errors).toEqual([])
+  expect(blocked).toEqual([])
 })

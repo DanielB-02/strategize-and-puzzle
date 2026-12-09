@@ -1,0 +1,94 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Strategize and Puzzle API",
+    "version" : "1"
+  },
+  "servers" : [ {
+    "description" : "Generated server url",
+    "url" : "http://localhost"
+  } ],
+  "paths" : {
+    "/api/games" : {
+      "post" : {
+        "operationId" : "create",
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GameCreated"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "game-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "GameCreated" : {
+        "type" : "object",
+        "properties" : {
+          "gameId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "joinToken" : {
+            "type" : "string"
+          },
+          "lakes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "seatToken" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "gameId", "joinToken", "lakes", "seatToken" ]
+      },
+      "ProblemDetail" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "instance" : {
+            "type" : "string",
+            "format" : "uri"
+          },
+          "properties" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        }
+      }
+    }
+  }
+}

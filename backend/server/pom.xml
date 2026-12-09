@@ -155,9 +155,11 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- The server image for Cloud Run (item 56), built and pushed by the deploy job without Docker:
-                 ./mvnw -pl backend/server jib:build -Dimage=<registry>/<repository>/server:<sha>
-                 Build the frontend first (npm run build), so the jar contains it. -->
+            <!-- The server image for Cloud Run, built and pushed by the deploy job without Docker (ci.yml).
+                 Build the frontend first (npm run build), so the image contains it. To build the image as a file
+                 and look inside, without a registry:
+                 ./mvnw -DskipTests -pl backend/server -am package com.google.cloud.tools:jib-maven-plugin:buildTar
+                   -Djib.containerize=io.github.danielb-02:server -Djib.from.image=scratch -->
             <plugin>
                 <groupId>com.google.cloud.tools</groupId>
                 <artifactId>jib-maven-plugin</artifactId>

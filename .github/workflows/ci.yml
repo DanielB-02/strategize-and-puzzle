@@ -226,12 +226,14 @@ jobs:
           npm --prefix frontend ci --no-audit --no-fund
           npm --prefix frontend run build
       # The tests ran in the jobs this one needs, on this same commit.
+      # jib.containerize: without it Jib also runs on engine, which has no main class, and the build fails.
       - name: Build and push the image (Jib, no Docker)
         env:
           REGISTRY_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: >
           ./mvnw --batch-mode --no-transfer-progress -q -DskipTests -pl backend/server -am package
           com.google.cloud.tools:jib-maven-plugin:build
+          -Djib.containerize=io.github.danielb-02:server
           -Djib.to.image="$IMAGE"
           -Djib.to.auth.username=oauth2accesstoken
           -Djib.to.auth.password="$REGISTRY_TOKEN"

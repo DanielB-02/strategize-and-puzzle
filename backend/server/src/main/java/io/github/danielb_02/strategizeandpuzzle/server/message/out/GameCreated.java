@@ -11,4 +11,8 @@ import java.util.UUID;
  * @param joinToken the single-use token for the invite link
  * @param lakes the lake squares, so the frontend draws the board without knowing the rules (I-01)
  */
-public record GameCreated(UUID gameId, String seatToken, String joinToken, List<String> lakes) {}
+public record GameCreated(UUID gameId, String seatToken, String joinToken, List<String> lakes) {
+    public GameCreated {
+        lakes = List.copyOf(lakes);
+    }
+}

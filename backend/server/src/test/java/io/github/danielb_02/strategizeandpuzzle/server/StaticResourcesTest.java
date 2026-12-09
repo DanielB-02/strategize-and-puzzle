@@ -29,4 +29,16 @@ class StaticResourcesTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-cache"));
     }
+
+    /**
+     * The jar's files all carry the same fixed date, so a Last-Modified header says nothing. With it, a browser
+     * that revalidates index.html after a deploy gets "304 Not Modified" and keeps the old page, which points at
+     * asset files the new release no longer has.
+     */
+    @Test
+    void indexHtmlIsSentAgainWhenABrowserRevalidatesIt() throws Exception {
+        mockMvc.perform(get("/index.html").header("If-Modified-Since", "Wed, 09 Dec 2026 12:00:00 GMT"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Last-Modified"));
+    }
 }

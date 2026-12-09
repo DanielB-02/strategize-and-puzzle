@@ -1,0 +1,8 @@
+# gitleaks configuration (guardrail 22). Used by scripts/gate.sh (pre-commit and CI).
+# The default rules cover tokens, keys and connection strings with passwords, such as a Neon JDBC URL.
+title = "strategize-and-puzzle"
+
+[extend]
+useDefault = true
+
+# Add an allowlist only for a proven false positive, with the reason, never for a whole folder.

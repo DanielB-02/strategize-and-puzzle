@@ -1,0 +1,245 @@
+# Pull requests: the full gate, Playwright in Chromium, the blind examples and CodeQL.
+# A push to main runs the same checks on the merged code, and only then deploys to Cloud Run.
+#
+# Required checks for the ruleset on main: gate, e2e, examples, codeql (java-kotlin), codeql (javascript-typescript).
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   GOLDEN_REPOSITORY        owner/name of the golden repository; while empty, the job "examples" is skipped
+#   GCP_PROJECT, GCP_REGION, ARTIFACT_REPOSITORY
+#   WIF_PROVIDER             projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<id>
+#   DEPLOY_SERVICE_ACCOUNT, RUNTIME_SERVICE_ACCOUNT   e-mail addresses
+#   While GCP_PROJECT is empty, the job "deploy" is skipped.
+# Secret: GOLDEN_DEPLOY_KEY, the private half of a read-only deploy key on the golden repository.
+#
+# Actions are pinned to a commit hash; Dependabot keeps them current.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans the commits that main doesn't have
+          persist-credentials: false
+
+      # The gate runs what the build files say. A change to one of them can switch a check off without touching
+      # the gate itself, so say it out loud and read that part of the diff (review G-4).
+      - name: Note changes to the build configuration
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed="$(git diff --name-only "$BASE"...HEAD -- \
+            pom.xml 'backend/*/pom.xml' mvnw .mvn \
+            frontend/package.json frontend/.npmrc 'frontend/tsconfig*.json' frontend/vite.config.ts \
+            frontend/eslint.config.js frontend/steiger.config.js frontend/playwright.config.ts \
+            scripts .githooks .github .gitleaks.toml \
+            'backend/server/src/test/java/**/architecture/**' 'backend/engine/src/test/java/**/GoldenExamplesTest.java')"
+          if [ -n "$changed" ]; then
+            {
+              echo "### This pull request changes the build configuration or a guard"
+              echo "Read these files in the diff before you merge:"
+              echo "$changed" | sed 's/^/- `/; s/$/`/'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "$changed" | while read -r file; do
+              echo "::notice file=$file::Build configuration or guard changed: read this file in the diff."
+            done
+          fi
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install gitleaks
+        run: |
+          cd "$RUNNER_TEMP"
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$file"
+          echo "$GITLEAKS_SHA256  $file" | sha256sum -c -
+          tar -xzf "$file" gitleaks
+          sudo install -m 755 gitleaks /usr/local/bin/gitleaks
+
+      - name: Full gate
+        run: scripts/gate.sh
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: jdbc:postgresql://localhost:5432/postgres?user=postgres&password=postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the server jar with the frontend inside
+        run: |
+          npm --prefix frontend ci --no-audit --no-fund
+          npm --prefix frontend run build
+          ./mvnw --batch-mode --no-transfer-progress -q -DskipTests package
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Playwright against the jar
+        working-directory: frontend
+        run: npx --no-install playwright test --project=chromium
+
+  # The blind examples. Only engine is built next to them: no npm, no frontend, no server (review G-7).
+  # Dependabot gets no secrets, so it can't check out the golden repository; its pull requests skip this job.
+  # Nothing from the golden repository is ever uploaded as an artifact.
+  examples:
+    if: >-
+      github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && vars.GOLDEN_REPOSITORY != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.GOLDEN_REPOSITORY }}
+          ssh-key: ${{ secrets.GOLDEN_DEPLOY_KEY }}
+          path: .golden
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+      - name: Blind examples
+        run: scripts/run-examples.sh
+        env:
+          GOLDEN_DIR: ${{ github.workspace }}/.golden
+
+  codeql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [java-kotlin, javascript-typescript]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+
+  # After a merge to main, and only when the gate and Playwright are green on the merged code.
+  # The WIF provider accepts only this repository and refs/heads/main, and the environment "production" is
+  # limited to main, so no other branch or workflow can deploy.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GCP_PROJECT != ''
+    needs: [gate, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/${{ vars.ARTIFACT_REPOSITORY }}/server:${{ github.sha }}
+      RUNTIME_SERVICE_ACCOUNT: ${{ vars.RUNTIME_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+          token_format: access_token
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Build the frontend
+        run: |
+          npm --prefix frontend ci --no-audit --no-fund
+          npm --prefix frontend run build
+      # The tests ran in the jobs this one needs, on this same commit.
+      - name: Build and push the image (Jib, no Docker)
+        env:
+          REGISTRY_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: >
+          ./mvnw --batch-mode --no-transfer-progress -q -DskipTests -pl backend/server -am package
+          com.google.cloud.tools:jib-maven-plugin:build
+          -Djib.to.image="$IMAGE"
+          -Djib.to.auth.username=oauth2accesstoken
+          -Djib.to.auth.password="$REGISTRY_TOKEN"
+      - name: Apply .github/deploy/service.yaml
+        run: |
+          envsubst '${IMAGE} ${RUNTIME_SERVICE_ACCOUNT}' < .github/deploy/service.yaml > "$RUNNER_TEMP/service.yaml"
+          gcloud run services replace "$RUNNER_TEMP/service.yaml" --project "$GCP_PROJECT" --region "$GCP_REGION"
+      - name: Check the live service
+        run: |
+          url="$(gcloud run services describe strategize-and-puzzle --project "$GCP_PROJECT" --region "$GCP_REGION" --format 'value(status.url)')"
+          scripts/check-live.sh "$url"

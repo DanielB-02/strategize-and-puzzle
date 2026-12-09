@@ -1,0 +1,23 @@
+# The files that decide what the checks check. With "Require review from Code Owners" in the ruleset on main,
+# a pull request that changes one of them needs Daniel's approval (review G-6). GitHub doesn't let the author of
+# a pull request approve it, so this binds once the agent pushes from its own account.
+/.github/                                  @danielb-02
+/.githooks/                                @danielb-02
+/scripts/                                  @danielb-02
+/.claude/                                  @danielb-02
+/CLAUDE.md                                 @danielb-02
+/docs/                                     @danielb-02
+/.gitleaks.toml                            @danielb-02
+/pom.xml                                   @danielb-02
+/backend/*/pom.xml                         @danielb-02
+/mvnw                                      @danielb-02
+/.mvn/                                     @danielb-02
+/frontend/package.json                     @danielb-02
+/frontend/.npmrc                           @danielb-02
+/frontend/tsconfig*.json                   @danielb-02
+/frontend/vite.config.ts                   @danielb-02
+/frontend/eslint.config.js                 @danielb-02
+/frontend/steiger.config.js                @danielb-02
+/frontend/playwright.config.ts             @danielb-02
+/backend/server/src/test/java/**/architecture/   @danielb-02
+/backend/engine/src/test/java/**/GoldenExamplesTest.java   @danielb-02

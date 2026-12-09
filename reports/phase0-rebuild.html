@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 0 rebuild: what I built, what I decided, and your steps to a live skeleton</title>
+<style>
+:root { --ink:#1d232a; --muted:#5b6672; --line:#d9dee3; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#2f6f9f; --warn:#a15c00; }
+@media (prefers-color-scheme: dark) { :root { --ink:#e4e8ec; --muted:#9aa5b1; --line:#333b44; --bg:#15191d; --panel:#1e242a; --accent:#7fb6e0; --warn:#e0a458; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+main { max-width: 56rem; margin: 0 auto; padding: 2.5rem 1.25rem 5rem; }
+h1 { font-size:2rem; line-height:1.25; margin:0 0 .25rem; }
+h2 { font-size:1.4rem; margin:2.75rem 0 .75rem; padding-top:.75rem; border-top:1px solid var(--line); }
+h3 { font-size:1.1rem; margin:1.9rem 0 .5rem; }
+p, ul, ol { margin:.6rem auto; }
+h1, h2, h3, p, ul, ol, nav, pre { max-width: 42rem; margin-left:auto; margin-right:auto; }
+li { margin:.3rem 0; }
+.byline { color:var(--muted); font-size:.95rem; }
+a { color:var(--accent); }
+code { font:0.88em ui-monospace,SFMono-Regular,Consolas,monospace; background:var(--panel); padding:.08em .3em; border-radius:3px; overflow-wrap:anywhere; }
+pre { background:var(--panel); border-radius:6px; padding:.75rem 1rem; overflow-x:auto; font-size:.85rem; line-height:1.45; }
+pre code { background:none; padding:0; font-size:1em; overflow-wrap:normal; }
+nav { background:var(--panel); border-radius:6px; padding:.6rem 1rem; margin:1.25rem auto; }
+nav ol { columns:2; margin:0; padding-left:1.2rem; font-size:.95rem; max-width:none; }
+li > ul, li > ol { max-width:none; }
+.table { overflow-x:auto; margin:1rem 0; }
+table { border-collapse:collapse; width:100%; font-size:.93rem; }
+th, td { text-align:left; vertical-align:top; padding:.5rem .65rem; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; border-bottom:2px solid var(--line); white-space:nowrap; }
+table.recs td:nth-child(2) { min-width:9rem; }
+table.recs td:nth-child(3) { min-width:18rem; }
+table.recs td:nth-child(4) { min-width:14rem; }
+td.gid { font-weight:700; white-space:nowrap; color:var(--accent); }
+tr:target { background:var(--panel); }
+strong { font-weight:650; }
+@media (max-width: 40rem) { nav ol { columns:1; } }
+@media print { body { font-size:11pt; } main { max-width:none; padding:0; } nav { display:none; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Phase 0 rebuild: what I built, what I decided, and your steps to a live skeleton</h1>
+<p class="byline">9 December 2026 · branch <code>phase0/rebuild</code>, 12 commits on top of <code>6030cc2</code>, not pushed · written by Claude (Fable 5.2) for Daniel · answers <a href="phase0-review.html">the review of the first attempt</a></p>
+<nav><ol><li><a href="#where-it-stands">Where it stands</a></li><li><a href="#how-i-worked">How I worked, and what I couldn't check</a></li><li><a href="#what-the-branch-holds">What the branch holds</a></li><li><a href="#reproduced">The review's findings, reproduced</a></li><li><a href="#new-findings">What I found that the review didn't</a></li><li><a href="#decisions">Decisions on G-1 to G-25</a></li><li><a href="#other-decisions">Decisions the review doesn't cover</a></li><li><a href="#tested">What I tested, and what I couldn't</a></li><li><a href="#r-03-1">Proposed text for R-03.1</a></li><li><a href="#your-steps">Your steps to a live skeleton</a></li><li><a href="#after">After the first deploy</a></li></ol></nav>
+
+<h2 id="where-it-stands">Where it stands</h2>
+<p>The walking skeleton is rebuilt and the quick gate is green on every commit, but nothing has run on GitHub, on a real Postgres or on Cloud Run yet. The branch is ready for you to push and open the first pull request. That pull request is the first real test of the integration tests, Playwright, CodeQL and the deploy.</p>
+<p>I followed the review's main point: the product path first, and only the guards that cost little and that I could prove fire. The scripts and the workflow are 646 lines now, against 1,506 on <code>phase0/sandbox</code>.</p>
+<p><strong>What matters most</strong></p>
+<ol>
+<li><strong>The two blockers from the review are fixed and proven.</strong> The WebSocket handshake works behind a TLS proxy (a test fails without the setting), and the gate no longer runs through <code>package.json</code>.</li>
+<li><strong>Running more of the product path found three bugs the first attempt never saw.</strong> SpotBugs failed the build, the deploy command failed on the image build, and browsers would have kept an old page after a deploy. All three are fixed (<a href="#new-findings">section 5</a>).</li>
+<li><strong>I could not run anything that needs Postgres, Docker or a browser.</strong> So the Flyway migration, the three integration tests and the Playwright test have never run. Treat a red first CI run as likely, not as a surprise (<a href="#tested">section 8</a>).</li>
+<li><strong>I left out the whole session machinery.</strong> No session scripts, plan freezing, scope check, signature guard, verifier, plan reviewer or weekly scan. The review asks for a pilot before those are built; nothing in the skeleton needs them.</li>
+<li><strong>Rule R-03.1 is still corrupted.</strong> My proposed text is in <a href="#r-03-1">section 9</a>; I did not apply it.</li>
+</ol>
+
+<h2 id="how-i-worked">How I worked, and what I couldn't check</h2>
+<ul>
+<li><strong>Read:</strong> the review, the project plan, the requirements, and every file on <code>phase0/sandbox</code> that I took over or dropped, with <code>git show</code>. I did not read <code>.claude/settings.local.json</code>.</li>
+<li><strong>Reproduced first:</strong> I exported <code>phase0/sandbox</code> to a scratch folder, built its jar and repeated the review's requests against it before changing anything (<a href="#reproduced">section 4</a>).</li>
+<li><strong>Built in steps:</strong> one commit per step, each through the commit hook. I took a file over from <code>phase0/sandbox</code> where the review found it sound, and changed it where the review or my own run found a fault.</li>
+<li><strong>Broke it on purpose:</strong> eight deliberate faults, to see each guard refuse (<a href="#tested">section 8</a>).</li>
+<li><strong>Looked up:</strong> versions on Maven Central, the action hashes with <code>git ls-remote</code>, and three documentation pages (Cloud Run maximum instances, Dependabot options, Spring Boot's configuration metadata in the jar).</li>
+<li><strong>Refused:</strong> I tried to download PostgreSQL binaries into the scratch folder to run the migration and the integration tests. The permission classifier refused it and I did not retry another way.</li>
+<li><strong>Could not check:</strong> Docker, GitHub (Actions, rulesets, the token's permissions), Google Cloud, Neon and a browser. Every claim about those is marked <strong>unverified</strong>.</li>
+<li><strong>One slip:</strong> a command that listed the proxy variables printed the sandbox proxy's session password into this transcript. It belongs to this session's local proxy, not to an account of yours. <code>GH_TOKEN</code> was in the same list; that command masked its value.</li>
+</ul>
+
+<h2 id="what-the-branch-holds">What the branch holds</h2>
+<div class="table"><table><thead><tr><th>Part</th><th>What</th><th>Origin</th></tr></thead><tbody>
+<tr><td>Build</td><td>Spring Boot 4.2.0, Error Prone with <code>-Werror</code>, a <code>full</code> profile (Failsafe, SpotBugs with FindSecBugs, PMD CPD), Jib, a Maven Wrapper that checks the download's SHA-256</td><td>Taken over; checksum and <code>spotbugs-exclude.xml</code> are new</td></tr>
+<tr><td><code>engine</code></td><td><code>Board</code> (the lakes), <code>Player</code>, the <code>PositionFormat.play</code> seam, <code>GoldenExamplesTest</code></td><td>Taken over</td></tr>
+<tr><td><code>server</code></td><td><code>POST /api/games</code>, the WebSocket endpoint, the first Flyway migration, the layers <code>api</code> → <code>game</code> → <code>store</code> with <code>message</code>, health probes, JSON logs, the API contract written by a test</td><td>Taken over, on Spring JDBC instead of Data JPA</td></tr>
+<tr><td><code>server</code>, new</td><td>Forwarded headers, <code>/join/{id}</code> answered with the frontend, security headers, a maximum of 100 games, no <code>Last-Modified</code> on static files</td><td>New</td></tr>
+<tr><td><code>frontend</code></td><td>Create a game, the invite link with a copy button, an empty board, a join page that says joining isn't built yet; Vitest, Steiger, the ESLint rule for I-01, size-limit, Playwright, generated API types, <code>.npmrc</code> with <code>ignore-scripts</code></td><td>Taken over; join page, copy button and <code>.npmrc</code> are new</td></tr>
+<tr><td>Architecture tests</td><td>Engine without Spring, the layers, incoming message limits, no scheduling; file access forbidden in <code>engine</code></td><td>Taken over; the file-access test now covers <code>engine</code> only</td></tr>
+<tr><td><code>scripts/</code></td><td><code>gate.sh</code> (quick and full), <code>check-skips.sh</code>, <code>run-examples.sh</code>, <code>dev.sh</code>, <code>check-live.sh</code></td><td><code>gate.sh</code> and <code>run-examples.sh</code> rewritten, <code>check-live.sh</code> new, the other two taken over</td></tr>
+<tr><td><code>.github/</code></td><td><code>ci.yml</code> (gate, e2e, examples, codeql, deploy), <code>service.yaml</code>, <code>dependabot.yml</code>, <code>CODEOWNERS</code></td><td><code>ci.yml</code> rewritten, <code>CODEOWNERS</code> new</td></tr>
+<tr><td>Docs</td><td><code>INVARIANTS.md</code>, <code>position-format.md</code>, <code>plans/TEMPLATE.md</code>, <code>README.md</code>; <code>CLAUDE.md</code> and <code>brief.md</code> updated to what exists</td><td>Taken over and adjusted</td></tr>
+<tr><td>Not in git</td><td><code>.drafts/.claude/settings.json</code>: the current settings plus two lines that deny reading <code>settings.local.json</code></td><td>New; yours to copy into place</td></tr>
+</tbody></table></div>
+
+<h2 id="reproduced">The review's findings, reproduced</h2>
+<p>"Run" means I ran it; "read" means I checked the lines the review cites and could not run it here.</p>
+<div class="table"><table><thead><tr><th>Finding</th><th>How</th><th>Result on <code>phase0/sandbox</code></th><th>Now</th></tr></thead><tbody>
+<tr><td>1.1 WebSocket refused behind a TLS proxy</td><td>Run: its jar, with <code>curl</code>; then a test on this branch with the setting commented out</td><td>101 direct, 403 foreign, <strong>403</strong> behind the proxy. The test: 2 of 5 fail</td><td>101 behind the proxy, 403 for a foreign origin; 5 of 5 pass</td></tr>
+<tr><td>1.2 The invite link is a 404</td><td>Run: its jar</td><td>404</td><td>200, the frontend's join page</td></tr>
+<tr><td>1.3 No security headers</td><td>Run: its jar, header dump of <code>/</code></td><td>None of the four</td><td>CSP, <code>nosniff</code>, <code>Referrer-Policy</code>, <code>X-Frame-Options</code>, and HSTS when the request is HTTPS</td></tr>
+<tr><td>1.4 Data JPA with nothing to do</td><td>Run: its startup log</td><td>Hibernate starts (5 log lines with my flags; the review counted 24 with its own). Started in 5.3 s</td><td>No Hibernate. Started in 4.4 s. One run each, so not a measurement</td></tr>
+<tr><td>1.5 Creating a game has no limit</td><td>Read</td><td>Confirmed in <code>GameService</code></td><td>A maximum of 100 games</td></tr>
+<tr><td>2.1 R-03.1 is corrupted</td><td>Run: <code>git log -S</code></td><td>Corrupted since the first commit <code>be4276b</code>; no intact version exists in the history</td><td>Unchanged; proposal in section 9</td></tr>
+<tr><td>3.1 The gate runs through unprotected files</td><td>Read the old gate; run the two attacks against the new one</td><td><code>npm run -s lint</code> and plain <code>mvnw verify</code>, as the review says</td><td><code>"lint": "true"</code> no longer switches ESLint off; a Surefire exclude for the architecture tests fails the gate</td></tr>
+<tr><td>3.2 The sandbox exclusion runs agent-writable code</td><td>Read: its <code>settings.json</code> lines 8–13</td><td>Confirmed</td><td>No exclusion; the current settings have none either</td></tr>
+<tr><td>3.3, 4.3 Golden files next to pull request code; Dependabot can't pass</td><td>Read: its <code>ci.yml</code></td><td>Confirmed</td><td>Own job with only <code>engine</code>; skipped for Dependabot</td></tr>
+<tr><td>3.4 The scope check is opt-in by branch name</td><td>Read: <code>check-scope.sh</code> lines 29–31</td><td>Confirmed</td><td>No scope check exists</td></tr>
+<tr><td>3.5 One package has an install script; the token is in every command's environment</td><td>Run: the lock file, and the variable list</td><td><code>fsevents</code> is the one; <code>GH_TOKEN</code> is set for every command</td><td><code>ignore-scripts=true</code>. The token stays in the environment: that is how the session gets it</td></tr>
+<tr><td>4.1–4.5 The signature guard</td><td>Not reproducible here</td><td>—</td><td>No guard and no signing on this branch</td></tr>
+<tr><td>7 The deploy doesn't depend on a green build</td><td>Read</td><td>Confirmed</td><td><code>deploy</code> needs <code>gate</code> and <code>e2e</code> on the merged commit</td></tr>
+</tbody></table></div>
+
+<h2 id="new-findings">What I found that the review didn't</h2>
+<p>The first three are bugs that would have shown up on the first CI run, the first deploy and the second deploy. All five came from running a part of the product path that had never run, which supports the review's first recommendation better than any argument.</p>
+<div class="table"><table><thead><tr><th>Found</th><th>How</th><th>Fix</th></tr></thead><tbody>
+<tr><td><strong>SpotBugs fails the server</strong> on three findings, so the first full gate in CI would have been red</td><td><code>./mvnw verify -Pfull -DskipITs</code>. This also answers one of the review's open points: SpotBugs 4.10.5 and FindSecBugs 1.14.0 do analyse Java 25 class files</td><td><code>GameCreated</code> copies its list. Constructor injection is excluded in <code>spotbugs-exclude.xml</code>, with the reason, for <code>api</code>, <code>game</code> and <code>store</code> only</td></tr>
+<tr><td><strong>The deploy command fails on the image build.</strong> With <code>-am</code>, Jib also runs on <code>engine</code>: "Main class was not found". The Jib plugin had never been downloaded on this machine</td><td>Built the image as a tar file on an empty base</td><td><code>-Djib.containerize=io.github.danielb-02:server</code>. I then started the server from the image's file layout: live, <code>/</code> and <code>/join</code> answer 200</td></tr>
+<tr><td><strong>Browsers would keep the old page after a deploy.</strong> Every file in the jar carries the date 1 February 1980, so a browser that revalidates <code>index.html</code> gets "304 Not Modified". The old page points at asset files the new release doesn't have</td><td>The header dump of the jar, then a test that failed with 304</td><td><code>spring.web.resources.cache.use-last-modified=false</code>. <code>index.html</code> is 406 bytes, so sending it every time costs nothing</td></tr>
+<tr><td>gitleaks flagged the sample WebSocket key from the RFC in <code>check-live.sh</code></td><td>The commit hook refused the commit</td><td>The script makes a random key instead. No allowlist entry</td></tr>
+<tr><td>In the sandbox <code>/tmp</code> is read-only, so the jar doesn't start and Jib doesn't build there without <code>-Djava.io.tmpdir</code></td><td>Both failed on the first try</td><td>Nothing in the repository: outside the sandbox <code>/tmp</code> is writable. The tests already use <code>target/</code></td></tr>
+</tbody></table></div>
+
+<h2 id="decisions">Decisions on G-1 to G-25</h2>
+<div class="table"><table class="recs"><thead><tr><th>ID</th><th>Decision</th><th>What I did, and why</th><th>What is left</th></tr></thead><tbody>
+<tr id="G-1"><td class="gid">G-1</td><td>Followed</td><td>Built the product path and stopped there. No new guard beyond the ones in G-4 and G-7. Each guard I kept, I saw fire</td><td>Yours: push, the pull request, GitHub, Google Cloud, Neon (section 10)</td></tr>
+<tr id="G-2"><td class="gid">G-2</td><td>Done</td><td><code>server.request.header.forwarded.strategy=framework</code>. That is the Spring Boot 4.2 name; the old <code>server.forward-headers-strategy</code> is deprecated for removal in 4.4 (the jar's configuration metadata). <code>WebSocketOriginTest</code> has five cases, three of them behind a proxy with a foreign <code>Host</code></td><td>Whether Cloud Run sends exactly these headers is still <strong>unverified</strong>. <code>check-live.sh</code> tests the handshake on the live service after every deploy</td></tr>
+<tr id="G-3"><td class="gid">G-3</td><td>Proposed, not applied</td><td>As you asked. Section 9</td><td>Yours</td></tr>
+<tr id="G-4"><td class="gid">G-4</td><td>Done</td><td><code>gate.sh</code> calls ESLint, Steiger, Vitest, <code>tsc</code>, Vite and openapi-typescript directly. After Maven it fails unless the four architecture test classes ran with tests and none skipped; it deletes old reports first. The check runs in the quick gate too, not only in CI. CI lists every changed build file or guard in the job summary</td><td><code>tsconfig</code>, <code>vite.config.ts</code> and Error Prone flags can still weaken a check. The CI notice is what makes you look</td></tr>
+<tr id="G-5"><td class="gid">G-5</td><td>Second option: no local blind runs for the agent</td><td><code>run-examples.sh</code> runs in CI and in your terminal. In a session it can't read the golden folder, says so and stops. No command runs outside the sandbox. I chose this over a <code>bwrap</code> wrapper because the pilot in G-10 may remove the golden repository altogether</td><td>The builder's loop for blind examples is push and wait. If the pilot shows that hurts, wrap it then</td></tr>
+<tr id="G-6"><td class="gid">G-6</td><td>Followed, as far as the repository goes</td><td>No <code>guard.yml</code>, no <code>allowed_signers</code>, no signing. <code>.github/CODEOWNERS</code> names you for the files that decide what the checks check, including the poms, <code>package.json</code> and the configs from finding 3.1</td><td>Yours: the second account and "Require review from Code Owners". Until then <code>CODEOWNERS</code> does nothing. That a code owner can approve a pull request from a second account they control stays <strong>unverified</strong></td></tr>
+<tr id="G-7"><td class="gid">G-7</td><td>Done</td><td>The job <code>examples</code> checks out the golden repository, builds only <code>engine</code> and runs only <code>GoldenExamplesTest</code>. No npm, no frontend, no server. Skipped for Dependabot, and while the variable <code>GOLDEN_REPOSITORY</code> is empty, so the first pull request is green without a golden repository</td><td>A <code>pom.xml</code> in the pull request can still run anything in that job. The file-access test covers Java code only; the CI notice covers the pom</td></tr>
+<tr id="G-8"><td class="gid">G-8</td><td>Dropped with the scope check</td><td>There is no <code>check-scope.sh</code>. The plan template keeps "Allowed files" as a statement, and the builder reports files outside it (G-10)</td><td>—</td></tr>
+<tr id="G-9"><td class="gid">G-9</td><td>Done in <code>service.yaml</code></td><td>Service-level <code>run.googleapis.com/maxScale: '1'</code> next to the revision-level one. Both names checked against Google's page on configuring maximum instances</td><td>Yours: the spend cap and the Artifact Registry delete policy. Whether the limit delays a rollout is <strong>unverified</strong>: watch the first deploy</td></tr>
+<tr id="G-10"><td class="gid">G-10</td><td>Left for the pilot</td><td>I built nothing for sessions A, B, C or E, so the pilot starts from a clean slate. The plan template has no freezing and no enforced file list</td><td>Yours: the pilot on R-01 to R-04, and the comparison of blind against read-only examples</td></tr>
+<tr id="G-11"><td class="gid">G-11</td><td>Draft only</td><td><code>.drafts/.claude/settings.json</code> adds <code>Read(./.claude/settings.local.json)</code> to the deny rules and the file to the sandbox's <code>denyRead</code>. I never read the file</td><td>Yours: rotate the token, copy the draft into place. I couldn't test the draft</td></tr>
+<tr id="G-12"><td class="gid">G-12</td><td>Later</td><td>jqwik and PIT are two dependencies to propose in the first engine feature's plan</td><td>First engine feature</td></tr>
+<tr id="G-13"><td class="gid">G-13</td><td>Done</td><td><code>docs/position-format.md</code> has five header lines that are always present, with neutral values (<code>none</code>, <code>ongoing</code>). I wrote the two-squares lines as one per player. This is a format I chose; read it before the first examples are written</td><td>Your approval of the format</td></tr>
+<tr id="G-14"><td class="gid">G-14</td><td>Done</td><td><code>spring-boot-starter-jdbc</code> instead of Data JPA. The tests need two properties to start without a database, not five. <code>brief.md</code> says JDBC now</td><td>The project plan still says JPA in places; I left that document alone</td></tr>
+<tr id="G-15"><td class="gid">G-15</td><td>Later</td><td>Jib stays for the first deploy: it needs no Docker, and I could build and inspect its image here. No AOT cache yet. <code>check-live.sh</code> prints the time of the first response after each deploy</td><td>Measure a cold start after the first deploy, then decide on Buildpacks or a Dockerfile</td></tr>
+<tr id="G-16"><td class="gid">G-16</td><td>Done now, not in the join feature</td><td>The skeleton shows the link, so the link should open. <code>/join/{id}</code> forwards to <code>index.html</code>; the frontend shows a join page. A filter sets the security headers. The policy is <code>default-src 'self'</code> without inline script or style; the Playwright test fails when the policy blocks one of the app's own files</td><td>The policy has not met a real browser yet: Playwright never ran here</td></tr>
+<tr id="G-17"><td class="gid">G-17</td><td>Done now</td><td>The server refuses a new game when 100 exist, with a 503 and the reason. Stale games are removed before counting. Two tests carry <code>N_03_1</code> in their name</td><td>Every game counts as running, because games have no result yet. The frontend shows its general error, not the server's reason. Both belong to the phase 2 feature for N-03</td></tr>
+<tr id="G-18"><td class="gid">G-18</td><td>Done, except what is yours</td><td>Dependabot <code>cooldown</code> of 7 days (GitHub now applies 3 by default); <code>distributionSha256Sum</code> in the wrapper, which I saw verify a fresh download; <code>.npmrc</code> with <code>ignore-scripts=true</code>; <code>check-live.sh</code> after every deploy; the gitleaks download in CI is checked against a pinned hash</td><td>Yours: numeric IDs in the WIF condition and "require branches to be up to date" (section 10)</td></tr>
+<tr id="G-19"><td class="gid">G-19</td><td>Applied from the start</td><td>I kept a guard only if I saw it fire. The ID check, the scope check, the migration check and the protected-paths check are gone until something needs them</td><td>Review the list again after five features</td></tr>
+<tr id="G-20"><td class="gid">G-20</td><td>Followed</td><td>No verifier agent or script. <code>/code-review</code> exists without any setup</td><td>—</td></tr>
+<tr id="G-21"><td class="gid">G-21</td><td>Reworded</td><td><code>INVARIANTS.md</code> names review as I-01's guard and says what Steiger and ESLint can't see. The server sends the lakes; the 10 by 10 grid stays in the frontend as drawing knowledge</td><td>—</td></tr>
+<tr id="G-22"><td class="gid">G-22</td><td>Followed</td><td>No weekly workflow at all: no ZAP scan, and no weekly Firefox and WebKit run either until there is something to play</td><td>Add the three-browser run in phase 2</td></tr>
+<tr id="G-23"><td class="gid">G-23</td><td>Not applicable</td><td>There is no plan reviewer</td><td>—</td></tr>
+<tr id="G-24"><td class="gid">G-24</td><td>Not done</td><td>Only worth it for unattended runs</td><td>—</td></tr>
+<tr id="G-25"><td class="gid">G-25</td><td>Not done</td><td>Managed settings live outside the repository and are yours. The path lock was taken out for this rebuild on purpose, and I had no way to test a new one</td><td>Decide with G-6: once the agent has its own account, <code>CODEOWNERS</code> covers the same files on GitHub</td></tr>
+</tbody></table></div>
+
+<h2 id="other-decisions">Decisions the review doesn't cover</h2>
+<div class="table"><table><thead><tr><th>Decision</th><th>Why</th><th>Trade-off</th></tr></thead><tbody>
+<tr><td><strong>Spring Boot 4.2.0</strong>, though this branch's brief said 4.1.x</td><td>You approved 4.2.0 and the other versions on 8 December (<code>docs/phase0-proposal.md</code> on <code>phase0/sandbox</code>). I checked Maven Central again today: every pinned version is still the latest release</td><td>First release of the 4.2 line. I updated the brief to 4.2.x</td></tr>
+<tr><td><strong>No session scripts, agents, skills, tutor style or learning-log hook</strong></td><td>The pilot decides which sessions stay (G-10). The review calls the learning flow good and cheap, but its files live in <code>.claude/</code>, which I can't write, and its hook needs a line in <code>settings.json</code></td><td>The tutor and the log are a few files to bring back from <code>phase0/sandbox</code> when you want them</td></tr>
+<tr><td><strong>The checklist, the proposal and <code>protected-paths.txt</code> are not carried over</strong></td><td>This report replaces the checklist as the hand-off. Without a lock there is nothing for a protected-paths list to match</td><td>The history of the first attempt stays on <code>phase0/sandbox</code></td></tr>
+<tr><td><strong>The file-access test covers <code>engine</code> only</strong></td><td>With G-7, server tests never run next to the golden files. The old rule forbade <code>java.io</code> and reflection in every server test, which is why the first attempt needed hand-written fakes</td><td>If examples ever run next to server code again, the rule must come back</td></tr>
+<tr><td><strong>A commit with only Markdown files and reports runs only gitleaks</strong></td><td>Such a commit can't break the build, and the full quick gate takes a minute</td><td>A file under <code>docs/</code> that isn't Markdown gets the full gate</td></tr>
+<tr><td><strong>The brief's "ID format" and "completeness" checks are not built</strong></td><td>There are no plans and no IDs yet. The first attempt's <code>check-ids.sh</code> was 239 lines without a test</td><td>The brief now lists them as "not built yet"</td></tr>
+<tr><td><strong>A copy button for the invite link</strong></td><td>F-01.1 asks for it and the requirements put F-01 in the walking skeleton</td><td>—</td></tr>
+<tr><td><strong>The secret stays on version <code>latest</code></strong></td><td>After a password change you add a version and deploy; no file changes. The review notes that Google recommends pinning</td><td>A new secret version takes effect at the next instance start, not at a moment you choose</td></tr>
+<tr><td><strong>CI runs on pushes to <code>main</code> too</strong></td><td>That is what lets <code>deploy</code> wait for a green gate on the merged code</td><td>The checks run twice per feature. Actions is free for a public repository</td></tr>
+<tr><td><strong><code>examples</code> and <code>deploy</code> are skipped while their variables are empty</strong></td><td>So the first pull request can be green before the golden repository and Google Cloud exist</td><td>A skipped job counts as passed for a required check. Once the variables are set, the jobs are real</td></tr>
+<tr><td><strong>The frontend lock file is the one from <code>phase0/sandbox</code></strong></td><td>It is the set I ran. It holds <code>vite</code> 8.4.2, published on 8 December, the release the review mentions under cooldown</td><td>One day old when installed. Dependabot's cooldown applies from here on</td></tr>
+<tr><td><strong><code>.drafts/</code> still holds the first attempt's drafts</strong></td><td>They are yours and not in git. I only replaced <code>.drafts/.claude/settings.json</code>, which was identical to the live settings</td><td>Delete the rest when you no longer want them</td></tr>
+</tbody></table></div>
+
+<h2 id="tested">What I tested, and what I couldn't</h2>
+<h3>Tested</h3>
+<ul>
+<li><strong>The quick gate:</strong> green on every commit, 58 seconds for a full run. It runs 57 Java tests and 9 frontend tests.</li>
+<li><strong>The full profile without Docker:</strong> <code>./mvnw verify -Pfull -DskipITs</code> is green: SpotBugs with FindSecBugs and PMD CPD on both modules.</li>
+<li><strong>The jar,</strong> with an unreachable database and Flyway off: liveness up, the four handshake cases (101, 403, 101, 403), <code>/join</code> 200, an unknown path 404, <code>/actuator/env</code> 404, the security headers, a one-year cache on hashed assets, no Hibernate in the log.</li>
+<li><strong>The image:</strong> built as a tar file on an empty base. It holds the frontend, the migration, <code>engine</code> and the Postgres driver, runs as user 1000 and exposes 8080. The server starts from its file layout.</li>
+<li><strong>The examples runner,</strong> against a fake golden folder in scratch: it reports the failing example by ID, criterion and the engine's own outcome, and the expected text appears in no report file. Without a readable folder it stops with exit code 2.</li>
+<li><strong><code>check-live.sh</code>,</strong> against the local jar: it passes liveness and headers and stops at creating a game, as it must without a database.</li>
+<li><strong>The action hashes:</strong> all six match their tags.</li>
+</ul>
+<p><strong>Eight deliberate faults, all refused:</strong></p>
+<div class="table"><table><thead><tr><th>Fault</th><th>Refused by</th></tr></thead><tbody>
+<tr><td><code>"lint": "true"</code> in <code>package.json</code>, plus an import past <code>shared/api</code></td><td>The gate: ESLint, the I-01 rule</td></tr>
+<tr><td><code>shared</code> imports from <code>pages</code></td><td>Steiger: forbidden import from a higher layer</td></tr>
+<tr><td><code>test.skip</code> and a fully qualified <code>@Disabled</code> without a reason; accepted with a reason and an issue number</td><td><code>check-skips.sh</code></td></tr>
+<tr><td>A Surefire exclude for <code>**/architecture/**</code> in the server pom</td><td>The gate: "EngineArchitectureTest did not run"</td></tr>
+<tr><td><code>api</code> uses <code>store</code> directly</td><td>ArchUnit, two layer rules</td></tr>
+<tr><td><code>engine</code> imports Spring; <code>engine</code> opens a file</td><td>The compiler; ArchUnit</td></tr>
+<tr><td>An ignored return value in <code>engine</code></td><td>Error Prone with <code>-Werror</code></td></tr>
+<tr><td>A new field in <code>GameCreated</code> without the regenerated contract files staged</td><td>The gate: API contract drift</td></tr>
+</tbody></table></div>
+<h3>Not tested</h3>
+<div class="table"><table><thead><tr><th>What</th><th>Why not</th><th>Where it gets tested</th></tr></thead><tbody>
+<tr><td>The Flyway migration on a real Postgres; <code>GameStore</code>'s three SQL statements; the three integration tests</td><td>No Docker, and the Postgres download was refused</td><td>CI job <code>gate</code>; or <code>scripts/gate.sh</code> on your machine with Docker</td></tr>
+<tr><td>The Playwright test, and with it the Content-Security-Policy in a real browser and the copy button</td><td>No Postgres and no browser</td><td>CI job <code>e2e</code></td></tr>
+<tr><td>Testcontainers 2.0.5 against the runner's Docker</td><td>No Docker</td><td>CI job <code>gate</code></td></tr>
+<tr><td><code>ci.yml</code> as a whole: syntax beyond YAML, the job conditions on variables, CodeQL, the Dependabot path</td><td>No way to run a workflow here; no <code>actionlint</code></td><td>The first pull request</td></tr>
+<tr><td>The deploy: WIF login, the Jib push to Artifact Registry, <code>services replace</code>, the base image <code>eclipse-temurin:25-jre</code></td><td>No Google Cloud and no registry</td><td>The first merge to <code>main</code></td></tr>
+<tr><td>The Google Cloud commands in section 10</td><td>Written from the project plan and Google's docs, never run</td><td>When you run them. Read each one first</td></tr>
+<tr><td><code>scripts/dev.sh</code></td><td>No Docker. Taken over unchanged from the first attempt, where it also never ran</td><td>Your machine</td></tr>
+<tr><td>The settings draft</td><td>I can't load a settings file</td><td>Your next session</td></tr>
+<tr><td>Neon closing a pooled connection when it suspends; a cold start on Cloud Run</td><td>No Neon, no Cloud Run</td><td>After the first deploy</td></tr>
+</tbody></table></div>
+
+<h2 id="r-03-1">Proposed text for R-03.1</h2>
+<p>Both <code>docs/rules.md:20</code> and <code>docs/requirements.md:29</code> read: "…one per square, j Coordinates are absolute…". No commit holds the intact sentence. The only statement of the setup rows in the repository is "Red sets up on rows 1 to 4" in the position format. My proposal for both files:</p>
+<pre><code>- R-03.1 A setup contains exactly the 40 pieces from R-02, one per square,
+  on the player's own four rows: Red on rows 1 to 4, Blue on rows 7 to 10.
+  Coordinates are absolute: row 1 is always Red's back row, whichever
+  player is looking.</code></pre>
+<p>Blue's rows 7 to 10 are my inference from Red's rows and the board, not from a text of yours. The stray "j" may be the end of a range such as "A1 to J4"; if you remember the original wording, use that.</p>
+
+<h2 id="your-steps">Your steps to a live skeleton</h2>
+<p>In this order. Steps 1 to 3 get you a pull request with CI running; steps 4 to 6 can happen while it runs.</p>
+<h3>1. On your machine</h3>
+<ol>
+<li>Rotate the fine-grained token (review G-11), and copy the settings draft into place: <code>cp .drafts/.claude/settings.json .claude/settings.json</code>. Commit it.</li>
+<li>Put the text for R-03.1 in <code>docs/rules.md</code> and <code>docs/requirements.md</code>, and commit.</li>
+<li>Optional, and worth it: turn on Docker Desktop's WSL integration and run <code>scripts/gate.sh</code>. That runs the migration and the integration tests before GitHub does. Then <code>scripts/dev.sh</code> and open <code>http://localhost:8080</code>.</li>
+</ol>
+<h3>2. Push and open the pull request</h3>
+<ol>
+<li>Push with your own credentials: <code>git push -u origin phase0/rebuild</code>. By the project plan the agent's token has no Workflows permission, so GitHub would refuse its push of <code>.github/workflows/</code>.</li>
+<li>Open the pull request to <code>main</code>. Expect <code>gate</code>, <code>e2e</code> and two <code>codeql</code> jobs to run, and <code>examples</code> and <code>deploy</code> to be skipped.</li>
+<li>If a job is red: start a session on this branch and say so. It reads the logs with <code>gh run view --log-failed</code> and fixes the cause in new commits. A fix that touches the workflow is yours to push.</li>
+<li>If CodeQL complains about a conflict, switch off "default setup" under Settings → Code security: the workflow is the advanced setup.</li>
+</ol>
+<h3>3. GitHub settings</h3>
+<ul>
+<li><strong>Ruleset on <code>main</code>:</strong> require a pull request; require the status checks <code>gate</code>, <code>e2e</code>, <code>examples</code>, <code>codeql (java-kotlin)</code> and <code>codeql (javascript-typescript)</code>; require branches to be up to date; block force pushes. The check names appear in the list after the first run.</li>
+<li><strong>Code security:</strong> secret scanning with push protection, Dependabot alerts.</li>
+<li><strong>Environment <code>production</code>:</strong> deployment branches limited to <code>main</code>.</li>
+<li><strong>Later, with G-6:</strong> a second account for the agent, and "Require review from Code Owners" in the ruleset.</li>
+</ul>
+<h3>4. Neon</h3>
+<ol>
+<li>Create a project with Postgres 18 in a region close to the Cloud Run region you pick.</li>
+<li>Take the <strong>direct</strong> connection string, not the one with <code>-pooler</code>, and write it as a JDBC URL: <code>jdbc:postgresql://&lt;host&gt;/&lt;database&gt;?user=&lt;user&gt;&amp;password=&lt;password&gt;&amp;sslmode=require</code>. It goes only into Secret Manager, in the next step.</li>
+</ol>
+<h3>5. Google Cloud</h3>
+<p>Not run by me: read each command before you run it. Replace the values in the first lines. The numeric repository ID is the output of <code>gh api repos/danielb-02/strategize-and-puzzle --jq .id</code>.</p>
+<pre><code>PROJECT=&lt;project id&gt;; NUMBER=&lt;project number&gt;; REGION=&lt;region&gt;; REPO_ID=&lt;numeric repository id&gt;
+RUNTIME=sap-runtime@$PROJECT.iam.gserviceaccount.com
+DEPLOY=sap-deploy@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
+  secretmanager.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+
+# Image repository, the two accounts, the secret
+gcloud artifacts repositories create sap --repository-format=docker --location=$REGION
+gcloud iam service-accounts create sap-runtime
+gcloud iam service-accounts create sap-deploy
+printf '%s' '&lt;the JDBC URL&gt;' | gcloud secrets create neon-url --data-file=-
+gcloud secrets add-iam-policy-binding neon-url \
+  --member=serviceAccount:$RUNTIME --role=roles/secretmanager.secretAccessor
+gcloud projects add-iam-policy-binding $PROJECT \
+  --member=serviceAccount:$RUNTIME --role=roles/logging.logWriter
+gcloud artifacts repositories add-iam-policy-binding sap --location=$REGION \
+  --member=serviceAccount:$DEPLOY --role=roles/artifactregistry.writer
+gcloud iam service-accounts add-iam-policy-binding $RUNTIME \
+  --member=serviceAccount:$DEPLOY --role=roles/iam.serviceAccountUser
+
+# The service, once, with a placeholder image and public access. The deploy job replaces the image.
+gcloud run deploy strategize-and-puzzle --region=$REGION --allow-unauthenticated \
+  --image=us-docker.pkg.dev/cloudrun/container/hello --service-account=$RUNTIME --max-instances=1
+gcloud run services add-iam-policy-binding strategize-and-puzzle --region=$REGION \
+  --member=serviceAccount:$DEPLOY --role=roles/run.developer
+
+# Workload Identity Federation: only this repository, by numeric ID, and only main
+gcloud iam workload-identity-pools create github --location=global
+gcloud iam workload-identity-pools providers create-oidc github --location=global \
+  --workload-identity-pool=github --issuer-uri=https://token.actions.githubusercontent.com \
+  --attribute-mapping='google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref' \
+  --attribute-condition="assertion.repository_id == '$REPO_ID' &amp;&amp; assertion.ref == 'refs/heads/main'"
+gcloud iam service-accounts add-iam-policy-binding $DEPLOY --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/github/attribute.repository_id/$REPO_ID"</code></pre>
+<ul>
+<li><strong>Why the placeholder service:</strong> the deploy account may not change who can call the service, so public access must exist before the first deploy. Without it <code>check-live.sh</code> gets a 403.</li>
+<li><strong>Unverified:</strong> that <code>roles/run.developer</code> on the service alone is enough for <code>gcloud run services replace</code>. If the deploy step is refused, grant the role on the project instead.</li>
+<li><strong>In the console:</strong> a budget alert and the spend cap, set above the gross free-tier value (review, section 6); in Artifact Registry a cleanup policy that keeps the last 2 images <em>and</em> a delete policy.</li>
+</ul>
+<h3>6. Repository variables</h3>
+<p>Settings → Secrets and variables → Actions → Variables. Setting <code>GCP_PROJECT</code> is what switches the deploy on.</p>
+<div class="table"><table><thead><tr><th>Variable</th><th>Value</th></tr></thead><tbody>
+<tr><td><code>GCP_PROJECT</code>, <code>GCP_REGION</code></td><td>As above</td></tr>
+<tr><td><code>ARTIFACT_REPOSITORY</code></td><td><code>sap</code></td></tr>
+<tr><td><code>WIF_PROVIDER</code></td><td><code>projects/&lt;number&gt;/locations/global/workloadIdentityPools/github/providers/github</code></td></tr>
+<tr><td><code>DEPLOY_SERVICE_ACCOUNT</code>, <code>RUNTIME_SERVICE_ACCOUNT</code></td><td>The two e-mail addresses</td></tr>
+<tr><td><code>GOLDEN_REPOSITORY</code></td><td>Leave empty until the pilot</td></tr>
+</tbody></table></div>
+<h3>7. Merge</h3>
+<ol>
+<li>Merge the pull request when CI is green. The push to <code>main</code> runs <code>gate</code> and <code>e2e</code> again, then <code>deploy</code>.</li>
+<li>The last step of <code>deploy</code> prints what <code>check-live.sh</code> found: liveness and its response time, the headers, a created game, the invite link, and the WebSocket handshake through Cloud Run's proxy. That last line settles the review's first unverified point.</li>
+<li>Open the URL from the job log, create a game and open the invite link in a second browser.</li>
+</ol>
+
+<h2 id="after">After the first deploy</h2>
+<ul>
+<li><strong>Watch once:</strong> whether the second deploy waits for the first revision's sockets (G-9), and how long a cold start takes after 15 quiet minutes (G-15).</li>
+<li><strong>Check in Neon:</strong> that the project goes idle about 5 minutes after the last request. If it doesn't, something queries on a timer.</li>
+<li><strong>Remove</strong> the "Phase 0" section from <code>CLAUDE.md</code>.</li>
+<li><strong>Then the pilot (G-10):</strong> create the golden repository, add its deploy key as the secret <code>GOLDEN_DEPLOY_KEY</code>, set <code>GOLDEN_REPOSITORY</code>, and run R-01 to R-04 through the sessions once, timing each step.</li>
+<li><strong>Propose in the first engine plan:</strong> jqwik and PIT (G-12).</li>
+</ul>
+</main>
+</body>
+</html>

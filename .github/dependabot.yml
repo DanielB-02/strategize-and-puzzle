@@ -1,0 +1,23 @@
+# Dependencies change only through Dependabot's pull requests (docs/project-plan.md, guardrail 23).
+# A major version arrives alone, so it can get its own plan; minors and patches are grouped.
+# cooldown: a release must be a week old before Dependabot proposes it (review G-18). Security updates ignore it.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ['*'] }

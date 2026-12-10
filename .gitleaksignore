@@ -1,0 +1,6 @@
+# Findings gitleaks may skip, one fingerprint per line, each with its reason. A fingerprint names one commit,
+# file, rule and line, so it never hides a new finding.
+
+# The sample Sec-WebSocket-Key from RFC 6455 in a test. Public text, not a secret. The test now makes a random
+# key, but the commit stays in the history.
+5c606be138e8a5bc009373b90ef11b1b981df5e9:backend/server/src/test/java/io/github/danielb_02/strategizeandpuzzle/server/api/WebSocketOriginTest.java:generic-api-key:67

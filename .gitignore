@@ -19,3 +19,8 @@ Thumbs.db
 # Secrets
 .env
 .env.*
+
+# Claude Code (local settings hold GH_TOKEN)
+.claude/settings.local.json
+.drafts/
+.learning/

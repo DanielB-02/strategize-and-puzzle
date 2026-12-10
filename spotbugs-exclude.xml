@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpotBugs findings that are not bugs here. Each entry has a reason; add one only for a proven false positive,
+     never a whole package or a lower threshold. -->
+<FindBugsFilter>
+    <!-- Spring injects collaborators (a store, a service, a clock) through the constructor and the class keeps
+         them: that is the design, not an exposed internal. The message package is not excluded, so a record
+         that holds a list must still copy it. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+        <Class name="~io\.github\.danielb_02\.strategizeandpuzzle\.server\.(api|game|store)\..*"/>
+        <Method name="&lt;init&gt;"/>
+    </Match>
+</FindBugsFilter>

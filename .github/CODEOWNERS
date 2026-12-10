@@ -8,6 +8,7 @@
 /CLAUDE.md                                 @danielb-02
 /docs/                                     @danielb-02
 /.gitleaks.toml                            @danielb-02
+/.gitleaksignore                           @danielb-02
 /pom.xml                                   @danielb-02
 /backend/*/pom.xml                         @danielb-02
 /mvnw                                      @danielb-02

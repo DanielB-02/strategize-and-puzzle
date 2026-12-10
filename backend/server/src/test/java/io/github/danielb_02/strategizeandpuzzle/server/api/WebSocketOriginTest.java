@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.Socket;
+import java.util.Base64;
+import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -54,6 +56,13 @@ class WebSocketOriginTest {
                 .isEqualTo(403);
     }
 
+    /** A fresh 16-byte key per handshake, as the protocol asks. A fixed sample key looks like a secret to scanners. */
+    private static String randomKey() {
+        byte[] key = new byte[16];
+        ThreadLocalRandom.current().nextBytes(key);
+        return Base64.getEncoder().encodeToString(key);
+    }
+
     /** Sends the handshake over a plain socket and returns the status code of the answer. */
     private int handshake(String... headers) throws Exception {
         StringBuilder request = new StringBuilder("GET " + WebSocketConfiguration.PATH + " HTTP/1.1\r\n");
@@ -64,7 +73,7 @@ class WebSocketOriginTest {
             request.append(headers[i]).append(": ").append(headers[i + 1]).append("\r\n");
         }
         request.append("Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n")
-                .append("Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
+                .append("Sec-WebSocket-Key: ").append(randomKey()).append("\r\n\r\n");
         try (Socket socket = new Socket("localhost", port)) {
             socket.setSoTimeout(10_000);
             socket.getOutputStream().write(request.toString().getBytes(US_ASCII));

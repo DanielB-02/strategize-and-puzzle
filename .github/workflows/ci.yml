@@ -51,7 +51,7 @@ jobs:
             pom.xml 'backend/*/pom.xml' mvnw .mvn \
             frontend/package.json frontend/.npmrc 'frontend/tsconfig*.json' frontend/vite.config.ts \
             frontend/eslint.config.js frontend/steiger.config.js frontend/playwright.config.ts \
-            scripts .githooks .github .gitleaks.toml \
+            scripts .githooks .github .gitleaks.toml .gitleaksignore \
             'backend/server/src/test/java/**/architecture/**' 'backend/engine/src/test/java/**/GoldenExamplesTest.java')"
           if [ -n "$changed" ]; then
             {
@@ -76,6 +76,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      # The wrapper downloads Maven from Maven Central, which sometimes refuses a runner. Try three times.
+      - name: Download Maven (wrapper)
+        run: for attempt in 1 2 3; do ./mvnw --version && exit 0; sleep 15; done; exit 1
+        env:
+          MVNW_VERBOSE: 'true'
+
       - name: Install gitleaks
         run: |
           cd "$RUNNER_TEMP"
@@ -95,11 +101,12 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_PASSWORD: postgres
+          # A throwaway database on the runner's loopback: no password, so no secret scanner sees one.
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: jdbc:postgresql://localhost:5432/postgres?user=postgres&password=postgres
+      DATABASE_URL: jdbc:postgresql://localhost:5432/postgres?user=postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,6 +121,11 @@ jobs:
           node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      # The wrapper downloads Maven from Maven Central, which sometimes refuses a runner. Try three times.
+      - name: Download Maven (wrapper)
+        run: for attempt in 1 2 3; do ./mvnw --version && exit 0; sleep 15; done; exit 1
+        env:
+          MVNW_VERBOSE: 'true'
       - name: Build the server jar with the frontend inside
         run: |
           npm --prefix frontend ci --no-audit --no-fund
@@ -152,6 +164,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
+      # The wrapper downloads Maven from Maven Central, which sometimes refuses a runner. Try three times.
+      - name: Download Maven (wrapper)
+        run: for attempt in 1 2 3; do ./mvnw --version && exit 0; sleep 15; done; exit 1
+        env:
+          MVNW_VERBOSE: 'true'
       - name: Blind examples
         run: scripts/run-examples.sh
         env:
@@ -225,6 +242,11 @@ jobs:
         run: |
           npm --prefix frontend ci --no-audit --no-fund
           npm --prefix frontend run build
+      # The wrapper downloads Maven from Maven Central, which sometimes refuses a runner. Try three times.
+      - name: Download Maven (wrapper)
+        run: for attempt in 1 2 3; do ./mvnw --version && exit 0; sleep 15; done; exit 1
+        env:
+          MVNW_VERBOSE: 'true'
       # The tests ran in the jobs this one needs, on this same commit.
       # jib.containerize: without it Jib also runs on engine, which has no main class, and the build fails.
       - name: Build and push the image (Jib, no Docker)

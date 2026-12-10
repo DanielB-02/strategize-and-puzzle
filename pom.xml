@@ -145,6 +145,11 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <!-- Without this Failsafe puts the repackaged Spring Boot jar on the class path,
+                                 where the classes sit under BOOT-INF/classes and no test can find them. -->
+                            <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+                        </configuration>
                         <executions>
                             <execution>
                                 <goals>

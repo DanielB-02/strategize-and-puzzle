@@ -6,13 +6,18 @@ type Props = { game: GameCreated }
 
 /** After creating a game: the invite link for player 2 (F-01.1) and the still empty board (F-02.1). */
 export function GamePage({ game }: Props) {
-  const [copied, setCopied] = useState(false)
+  const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null)
   // The join token goes in the fragment, so it never reaches a server log.
   const invite = `${window.location.origin}/join/${game.gameId}#${game.joinToken}`
 
   async function copy() {
-    await navigator.clipboard.writeText(invite)
-    setCopied(true)
+    // The browser can refuse: no permission, or no clipboard at all outside HTTPS and localhost.
+    try {
+      await navigator.clipboard.writeText(invite)
+      setCopyResult('copied')
+    } catch {
+      setCopyResult('failed')
+    }
   }
 
   return (
@@ -25,7 +30,8 @@ export function GamePage({ game }: Props) {
         <button type="button" onClick={() => void copy()}>
           Copy link
         </button>{' '}
-        {copied && <span role="status">Copied.</span>}
+        {copyResult === 'copied' && <span role="status">Copied.</span>}
+        {copyResult === 'failed' && <span role="alert">Copying failed. Select the link and copy it yourself.</span>}
       </p>
       <Board lakes={game.lakes} />
     </main>

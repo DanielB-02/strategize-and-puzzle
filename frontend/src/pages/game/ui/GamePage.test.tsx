@@ -35,3 +35,22 @@ test('F-01.1 copies the invite link with the button', async () => {
   expect((await screen.findByRole('status')).textContent).toBe('Copied.')
   expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/join/g-1#join-1`)
 })
+
+test('F-01.1 says so when the browser refuses to copy', async () => {
+  vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+  render(<GamePage game={game} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain('Copying failed')
+  expect(screen.queryByRole('status')).toBeNull()
+})
+
+test('F-01.1 says so when the browser has no clipboard', async () => {
+  vi.stubGlobal('navigator', {})
+  render(<GamePage game={game} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain('Copying failed')
+})

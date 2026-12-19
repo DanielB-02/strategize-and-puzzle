@@ -1,4 +1,4 @@
-// ESLint flat config. Protected path (linter config). Run with --max-warnings 0 (guardrail 03).
+// ESLint flat config, listed in .github/CODEOWNERS. Run with --max-warnings 0 (guardrail 03).
 import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import reactHooks from 'eslint-plugin-react-hooks'

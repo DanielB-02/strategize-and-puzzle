@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Pull requests run Chromium (--project=chromium); the weekly workflow runs all three.
+// CI runs Chromium (--project=chromium). Firefox and WebKit are configured for a later three-browser run; no
+// workflow runs them yet.
 // Since the walking skeleton (item 57) the tests run against the real server: the jar, with Postgres behind it
 // (DATABASE_URL). Build first: npm run build, then ./mvnw -B -DskipTests package -pl backend/server -am.
 export default defineConfig({

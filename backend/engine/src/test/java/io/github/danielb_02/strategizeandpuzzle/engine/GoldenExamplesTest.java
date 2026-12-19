@@ -36,6 +36,7 @@ import org.junit.jupiter.api.TestFactory;
  *   <li>{@code -Dgolden.dir=<checkout of the golden repository>}: set by scripts/run-examples.sh, locally and in the CI job "examples".
  *       Without it the test is aborted (shown as skipped), so the quick check runs without the golden repository.
  *   <li>{@code -Dgolden.feature=<feature>}: optional, runs one feature only.
+ *   <li>With {@code golden.dir} set, finding no example at all is a failure, not an empty green run.
  * </ul>
  */
 class GoldenExamplesTest {
@@ -77,6 +78,11 @@ class GoldenExamplesTest {
                 Path approved = featureDir.resolve("V" + number + ".approved.txt");
                 tests.add(DynamicTest.dynamicTest(name, () -> run(name, given, approved)));
             }
+        }
+        if (tests.isEmpty()) {
+            // A wrong folder or a mistyped feature name must not look like a green run.
+            throw new IllegalStateException("no examples found in " + golden.toAbsolutePath()
+                    + (only.isEmpty() ? "" : " for feature \"" + only + "\""));
         }
         return tests.stream();
     }

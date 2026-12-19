@@ -8,7 +8,6 @@ import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -20,9 +19,12 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Only GoldenExamplesTest reads files in {@code engine}. Neither engine nor any other engine test may open a file,
- * read the environment, start a process or use reflection, so the code that runs next to the blind examples (the
- * CI job "examples" builds and runs only engine) can't read them and print them.
+ * Only GoldenExamplesTest reads files in {@code engine}. Neither engine nor any other engine test may open a file
+ * or a URL, read the environment, start a process or use reflection, so the code that runs next to the blind
+ * examples (the CI job "examples" builds and runs only engine) can't read them and print them.
+ *
+ * <p>The rule covers every class the engine module compiles, whatever its package: the classes are read from the
+ * module's output folders, not selected by package name.
  *
  * <p>The server's tests are not restricted: they never run next to the golden files (review G-7).
  *
@@ -36,12 +38,16 @@ class ForbiddenAccessArchitectureTest {
     private static final String GOLDEN_EXAMPLES_TEST = ENGINE + ".GoldenExamplesTest";
 
     /** Relative to backend/server, the working directory of the tests. Built first in the reactor. */
+    private static final Path ENGINE_CLASSES = Path.of("../engine/target/classes");
+
     private static final Path ENGINE_TEST_CLASSES = Path.of("../engine/target/test-classes");
 
     private static final Set<String> FORBIDDEN_PACKAGES = Set.of(
             "java.io",
             "java.nio.file",
             "java.nio.channels",
+            // A file: URL opens a file without any java.io or java.nio.file type in the call.
+            "java.net",
             "java.lang.reflect",
             "javax.xml");
 
@@ -62,36 +68,37 @@ class ForbiddenAccessArchitectureTest {
             "java.lang.ClassLoader", Set.of("getResource*", "getSystemResource*", "loadClass"));
 
     private static final DescribedPredicate<JavaAccess<?>> FORBIDDEN_ACCESS =
-            DescribedPredicate.describe("a file, the environment, a process or reflection",
+            DescribedPredicate.describe("a file, a URL, the environment, a process or reflection",
                     ForbiddenAccessArchitectureTest::isForbidden);
 
     @Test
     void engineDoesNotTouchFilesEnvironmentOrReflection() {
-        JavaClasses engine = new ClassFileImporter()
-                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-                .importPackages(ENGINE);
-        assertThat(engine).as("engine's main classes on the classpath").isNotEmpty();
+        JavaClasses engine = importFolder(ENGINE_CLASSES);
 
-        rule(ENGINE + "..").check(engine);
+        RULE.check(engine);
     }
 
     @Test
     void engineTestsDoNotTouchFilesEnvironmentOrReflection() {
-        assertThat(Files.isDirectory(ENGINE_TEST_CLASSES))
-                .as("%s is missing: run the server tests from the root, or with -am, so engine is built first",
-                        ENGINE_TEST_CLASSES.toAbsolutePath().normalize())
-                .isTrue();
-        JavaClasses engineTests = new ClassFileImporter().importPath(ENGINE_TEST_CLASSES);
+        JavaClasses engineTests = importFolder(ENGINE_TEST_CLASSES);
 
-        rule(ENGINE + "..").check(engineTests);
+        RULE.check(engineTests);
     }
 
-    private static ArchRule rule(String packages) {
-        return noClasses()
-                .that().resideInAPackage(packages)
-                .and().doNotHaveFullyQualifiedName(GOLDEN_EXAMPLES_TEST)
-                .should().accessTargetWhere(FORBIDDEN_ACCESS)
-                .because("only GoldenExamplesTest may read files, so no engine code can see the blind examples");
+    /** No package filter: a class outside the engine package is still code that runs next to the examples. */
+    private static final ArchRule RULE = noClasses()
+            .that().doNotHaveFullyQualifiedName(GOLDEN_EXAMPLES_TEST)
+            .should().accessTargetWhere(FORBIDDEN_ACCESS)
+            .because("only GoldenExamplesTest may read files, so no engine code can see the blind examples");
+
+    private static JavaClasses importFolder(Path folder) {
+        assertThat(Files.isDirectory(folder))
+                .as("%s is missing: run the server tests from the root, or with -am, so engine is built first",
+                        folder.toAbsolutePath().normalize())
+                .isTrue();
+        JavaClasses classes = new ClassFileImporter().importPath(folder);
+        assertThat(classes).as("classes in %s", folder).isNotEmpty();
+        return classes;
     }
 
     private static boolean isForbidden(JavaAccess<?> access) {

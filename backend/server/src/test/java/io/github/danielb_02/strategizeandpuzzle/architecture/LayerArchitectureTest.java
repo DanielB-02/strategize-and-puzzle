@@ -19,8 +19,8 @@ import com.tngtech.archunit.lang.ArchRule;
  *   only game uses engine; message depends on nothing in server or engine
  * </pre>
  *
- * <p>The layers game, store and message are optional and the "no classes" rules allow an empty match,
- * because in phase 0 those packages hold only a package-info. Make them mandatory once each has a class.
+ * <p>Every layer is mandatory and no rule allows an empty match: a renamed or emptied package fails the test
+ * instead of passing it unseen.
  */
 @AnalyzeClasses(
         packages = LayerArchitectureTest.SERVER,
@@ -39,9 +39,9 @@ class LayerArchitectureTest {
     static final ArchRule layersOnlyPointDown = layeredArchitecture()
             .consideringOnlyDependenciesInLayers()
             .layer("api").definedBy(API)
-            .optionalLayer("game").definedBy(GAME)
-            .optionalLayer("store").definedBy(STORE)
-            .optionalLayer("message").definedBy(MESSAGE)
+            .layer("game").definedBy(GAME)
+            .layer("store").definedBy(STORE)
+            .layer("message").definedBy(MESSAGE)
             .whereLayer("api").mayNotBeAccessedByAnyLayer()
             .whereLayer("game").mayOnlyBeAccessedByLayers("api")
             .whereLayer("store").mayOnlyBeAccessedByLayers("game")
@@ -72,13 +72,11 @@ class LayerArchitectureTest {
             .that().resideInAPackage(MESSAGE)
             .should().dependOnClassesThat(resideInAPackage(SERVER + "..").and(not(resideInAPackage(MESSAGE))))
             .orShould().dependOnClassesThat().resideInAPackage(ENGINE)
-            .allowEmptyShould(true)
             .because("engine types and store types must never appear in a message");
 
     @ArchTest
     static final ArchRule storeDependsOnNothingElseInServer = noClasses()
             .that().resideInAPackage(STORE)
             .should().dependOnClassesThat().resideInAnyPackage(API, GAME, MESSAGE)
-            .allowEmptyShould(true)
             .because("store is the lowest layer above message and uses nothing in server");
 }

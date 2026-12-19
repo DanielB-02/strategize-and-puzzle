@@ -15,6 +15,13 @@
     <name>engine</name>
     <description>Game rules. JDK only: no runtime dependencies.</description>
 
+    <properties>
+        <!-- GoldenExamplesTest: scripts/run-examples.sh passes -Dgolden.dir (and optionally
+             -Dgolden.feature). Empty means the blind examples are skipped, as in the quick check. -->
+        <golden.dir></golden.dir>
+        <golden.feature></golden.feature>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -32,4 +39,19 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <golden.dir>${golden.dir}</golden.dir>
+                        <golden.feature>${golden.feature}</golden.feature>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

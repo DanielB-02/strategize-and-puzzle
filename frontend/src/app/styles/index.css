@@ -6,3 +6,17 @@
 body {
   margin: 0;
 }
+
+.board {
+  border-collapse: collapse;
+}
+
+.board td {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid #555;
+}
+
+.board td.lake {
+  background: #4a7fb5;
+}

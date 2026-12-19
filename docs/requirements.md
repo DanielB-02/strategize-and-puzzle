@@ -26,7 +26,7 @@ One requirement per rule, in build order: each builds only on the ones above it,
 
 **R-03 Setup.** Each player places all their pieces, hidden from the opponent.
 
-- R-03.1 A setup contains exactly the 40 pieces from R-02, one per square, j Coordinates are absolute: row 1 is always Red's back row, whichever player is looking.
+- R-03.1 A setup contains exactly the 40 pieces from R-02, one per square, on the player's own four rows: Red on rows 1 to 4, Blue on rows 7 to 10. Coordinates are absolute: row 1 is always Red's back row, whichever player is looking.
 - R-03.2 Of the opponent's pieces, a player sees only where they stand, not their rank.
 - R-03.3 The game starts when both players have submitted a setup.
 

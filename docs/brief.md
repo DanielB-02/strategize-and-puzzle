@@ -7,7 +7,7 @@
 
 ## Stack
 - **engine:** Java 25, JDK only. Records, enums, sealed interfaces; a move returns a new position. A game keeps its move history (needed for the two-squares and more-squares rules).
-- **server:** Spring Boot 4.1.x (Web, WebSocket, Validation, Data JPA, Flyway). Serves the built frontend: one origin, CORS off.
+- **server:** Spring Boot 4.2.x (Web, WebSocket, Validation, JDBC, Flyway). Serves the built frontend: one origin, CORS off.
 - **frontend:** React, TypeScript, Vite, Feature-Sliced Design (start with app, pages, shared).
 - **API types:** springdoc-openapi generates the spec, openapi-typescript the frontend types. The frontend uses only those.
 - **Database:** PostgreSQL (Neon). Store setups and moves only; derive positions.
@@ -38,12 +38,13 @@
 - Four sessions: A writes the feature plan, B reviews it, C writes blind examples in a separate repository, D builds. Each has its own instructions.
 - A feature plan is `docs/plans/<feature>.md`: goal, rules, criteria AC-n (R-xx.y), allowed files, steps. From phase 2, a feature is one vertical slice from `message` to the frontend.
 - Only criteria linked to a game rule (R-xx) get blind examples. D writes the tests for all other criteria (integration or Playwright), with the criterion's ID in the name.
-- D commits once per step. `scripts/run-examples.sh` shows failing examples by ID, criterion and D's own outcome, never the expected outcome.
+- D commits once per step. The CI job `examples` shows failing examples by ID, criterion and D's own outcome, never the expected outcome. `scripts/run-examples.sh` does the same in the user's terminal; no session can read the examples.
 - After the user's OK, D pushes the branch and opens a pull request. If CI is red, D fixes it in new commits.
 
 ## Checks
-- **Every commit** (`scripts/gate.sh --quick`): build with Error Prone `-Werror`, unit tests, ArchUnit, ESLint `--max-warnings 0`, frontend unit tests, Steiger, skip check, gitleaks, ID format.
-- **Pull request:** the above plus integration tests, blind examples, SpotBugs with FindSecBugs, PMD CPD, size-limit, completeness check, Playwright, CodeQL.
+- **Every commit** (`scripts/gate.sh --quick`): build with Error Prone `-Werror`, unit tests, ArchUnit, ESLint `--max-warnings 0`, frontend unit tests, Steiger, skip check, gitleaks, API contract check.
+- **Pull request:** the above plus integration tests, blind examples, SpotBugs with FindSecBugs, PMD CPD, size-limit, Playwright, CodeQL.
+- **Not built yet:** the ID format and completeness checks. They come with the first feature plan, when there are IDs to check.
 
 ## Never
 - Change `.githooks/`, `scripts/`, `.github/`, the architecture tests, `GoldenExamplesTest` or the linter configs.

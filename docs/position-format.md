@@ -42,7 +42,7 @@ B5-B2
 
 ## Squares
 - Columns A to J from left to right; row 10 at the top, row 1 at the bottom.
-  Red sets up on rows 1 to 4.
+  Red sets up on rows 1 to 4, Blue on rows 7 to 10.
 - Every square is 4 characters wide; spaces at the end of a line are removed.
 - . is an empty square, ~ a lake (C5, D5, C6, D6, G5, H5, G6, H6).
 
